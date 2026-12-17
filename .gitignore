@@ -47,3 +47,9 @@ next-env.d.ts
 **/service-account*.json*
 **/*-admin.json*
 **/application_default_credentials.json
+
+/eazyhub-code.zip
+/design-studio.txt
+/remaining-files.txt
+/storefront-core.txt
+/website-links.txt
