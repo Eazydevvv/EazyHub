@@ -1,0 +1,8 @@
+# Administrative credentials belong in the deployment secret store.
+**/firebase-admin/**
+**/*-adminsdk-*.json*
+**/service-account*.json*
+**/*-admin.json*
+**/application_default_credentials.json
+**/*.pem
+**/.env*

@@ -1,0 +1,13 @@
+.website-editor, .website-editor-controls, .website-editor-stack, .website-editor-preview { display: grid; gap: 1rem; align-content: start; min-width: 0; }
+.website-editor fieldset { min-width: 0; }
+.website-page-list { display: grid; gap: .4rem; }
+.website-page-list li, .device-preview-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.device-preview-controls { margin-block: .5rem; }
+.device-preview-scroll { min-width: 0; overflow: auto; margin-inline: auto; width: 100%; }
+.device-preview-controls [aria-pressed="true"], .website-page-list [aria-pressed="true"] { background: #e4efe7; }
+.website-section-editor { border: 1px solid #d2d9cc; border-radius: .75rem; padding: .75rem; }
+@media (min-width: 62rem) {
+  .website-editor { grid-template-columns: minmax(16rem, .8fr) minmax(0, 1.6fr); }
+  .website-editor-preview { position: sticky; top: 1rem; }
+  .website-editor-preview .merchant-preview-frame { max-height: min(72vh, 58rem); overflow: auto; }
+}

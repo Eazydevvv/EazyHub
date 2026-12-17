@@ -1,0 +1,274 @@
+"use client";
+
+import type { User } from "firebase/auth";
+import { Check, CreditCard, Download, LockKeyhole, ReceiptText, RefreshCw } from "lucide-react";
+import { useEffect, useState } from "react";
+import type { Business } from "@/lib/business";
+import { formatPlanPrice, isPaidPlan, planNames, type PaidPlan, type PaymentKind } from "@/lib/plans";
+import { Spinner } from "./brand";
+import { Workspace } from "./workspace";
+import { CustomerCare } from "@/app/_components/customer-care";
+import { WebsiteActivationLinks, useWebsiteAddress, type ActivationStatus } from "./website-activation";
+
+type Payment = {
+  reference: string;
+  amountKobo?: number;
+  start: number;
+  end: number;
+  paid: number;
+  mode?: "test" | "live";
+  kind?: PaymentKind;
+};
+
+type Billing = ActivationStatus & {
+  launch?: { remaining: number; available: number; limit: number } | null;
+  expired: boolean;
+  paidThrough?: number;
+  prices: Record<PaidPlan, number>;
+  setupPrices: Record<PaidPlan, number>;
+  renewalPrices: Record<PaidPlan, number>;
+  checkoutTypes: Record<PaidPlan, PaymentKind>;
+  mode: "test" | "live";
+  plan: Business["plan"];
+  payments: Payment[];
+};
+
+const date = (value: number) =>
+  new Intl.DateTimeFormat("en-NG", {
+    dateStyle: "medium",
+    timeZone: "Africa/Lagos",
+  }).format(value);
+
+function receipt(name: string, payment: Payment) {
+  const content = [
+    "EazyHub subscription receipt",
+    name,
+    `Reference: ${payment.reference}`,
+    `Confirmed: ${date(payment.paid)}`,
+    `Subscription: ${date(payment.start)} to ${date(payment.end)}`,
+    payment.kind === "setup" ? "Payment type: Website setup" : payment.kind === "renewal" ? "Payment type: Annual renewal" : "",
+    payment.amountKobo === undefined ? "Payment confirmed manually" : `Amount: ${formatPlanPrice(payment.amountKobo)}`,
+    payment.mode === "test" ? "Paystack test transaction" : "",
+  ].filter(Boolean).join("\n");
+  const url = URL.createObjectURL(new Blob([content], { type: "text/plain;charset=utf-8" }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = "eazyhub-receipt.txt";
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function BillingPanel({ user, business }: { user: User; business: Business }) {
+  const [data, setData] = useState<Billing>();
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState("");
+  const [verified, setVerified] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const headers = {
+          Authorization: `Bearer ${await user.getIdToken()}`,
+          "Content-Type": "application/json",
+        };
+        const reference = new URLSearchParams(window.location.search).get("reference");
+        if (reference) {
+          const response = await fetch("/api/billing", {
+            method: "POST", headers, signal: controller.signal,
+            body: JSON.stringify({ action: "verify", reference }),
+          });
+          const result = await response.json();
+          if (!controller.signal.aborted) {
+            setVerified(result.status === "paid");
+            if (result.status === "paid") {
+              setMessage("Payment verified.");
+            } else if (result.status === "review") {
+              setMessage(`Payment received and awaiting manual review. Contact Customer Care with reference ${reference} before trying another payment.`);
+            } else {
+              setMessage(result.message ?? "Payment is awaiting verification. Check again shortly.");
+            }
+          }
+        }
+        const response = await fetch("/api/billing", { headers, signal: controller.signal });
+        if (!response.ok) throw new Error();
+        const result = await response.json() as Billing;
+        if (!controller.signal.aborted) setData(result);
+      } catch {
+        if (!controller.signal.aborted) setMessage("Couldn’t load billing. Try again.");
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [user, refresh]);
+
+  async function checkout(plan: PaidPlan) {
+    setBusy(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/billing", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${await user.getIdToken()}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ action: "initialize", plan }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        setMessage(result.message ?? "Couldn’t start checkout.");
+        return;
+      }
+      window.location.assign(result.url);
+    } catch {
+      setMessage("Couldn’t connect to checkout. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const plan = data && isPaidPlan(data.plan) ? data.plan : null;
+  const isRenewal = Boolean(data && plan && data.checkoutTypes[plan] === "renewal");
+  const renewalDate = data?.active ? date(data.paidThrough ?? data.active.end) : null;
+  const shop = useWebsiteAddress(business.slug);
+
+  return (
+    <main className="merchant-dashboard billing-page">
+      <header className="merchant-dashboard-intro merchant-page-heading">
+        <div>
+          <h1>Billing</h1>
+          <p className="merchant-description">Activate your website, renew your hosting, and find your receipts.</p>
+        </div>
+        <CustomerCare context="billing and website activation" shop={shop} label="Need billing help?" />
+      </header>
+      {loading && <div className="merchant-skeleton activation-skeleton" role="status" aria-label="Loading billing" />}
+      {message && (
+        <p className={`merchant-notice${verified ? " merchant-success" : ""}`} role="status">
+          {verified && <Check size={18} aria-hidden="true" />} {message}
+        </p>
+      )}
+
+      {data && (
+        <div className="billing-grid">
+          <section className="merchant-settings-panel billing-card">
+            <span className="business-feature-icon"><CreditCard size={21} aria-hidden="true" /></span>
+            <h2>{planNames[data.plan]}</h2>
+
+            {plan && (
+              <>
+                <p className="plan-price">
+                  {formatPlanPrice(data.prices[plan])}{" "}
+                  <small>{isRenewal ? "/ renewal year" : "setup"}</small>
+                </p>
+                <p className="merchant-description">
+                  {isRenewal
+                    ? "Renew hosting and keep your website active for another 12 months."
+                    : "One-time website setup, including your first 12 months of hosting."}
+                </p>
+                <dl>
+                  <div><dt>First-year setup</dt><dd>{formatPlanPrice(data.setupPrices[plan])}</dd></div>
+                  <div><dt>Annual hosting renewal</dt><dd>{formatPlanPrice(data.renewalPrices[plan])}</dd></div>
+                </dl>
+                <p className="merchant-field-hint">
+                  Renewals are paid manually. Custom domain registration and connection fees are separate.
+                </p>
+              </>
+            )}
+
+            <dl>
+              <div><dt>Subscription</dt><dd>{data.active ? "Active" : data.expired ? "Expired" : "Awaiting payment"}</dd></div>
+              <div>
+                <dt>Renewal date</dt>
+                <dd>{renewalDate ?? (data.paidThrough && data.expired ? `Expired ${date(data.paidThrough)}` : "Available after activation")}</dd>
+              </div>
+            </dl>
+
+            {plan === "eazy-order" && (
+              <CustomerCare context="requesting a personal domain for my Eazy Order website" shop={shop} label="Request my own domain" />
+            )}
+            {data.launch && data.launch.available === 0 && !data.held ? (
+              <p className="merchant-notice">{data.launch.remaining === 0
+                ? "The Eazy Order launch offer has closed."
+                : "The remaining spots are in checkout. Refresh Billing in a few minutes."}</p>
+            ) : data.ready && plan && !data.held ? (
+              <div className="merchant-action-row">
+                <button type="button" disabled={busy} className="merchant-button" onClick={() => void checkout(plan)}>
+                  {busy ? <Spinner /> : <CreditCard size={17} aria-hidden="true" />}
+                  {isRenewal ? (data.active ? "Renew website" : "Renew & Reactivate Website") : "Pay & Activate Website"}
+                  {" · "}{formatPlanPrice(data.prices[plan])}
+                </button>
+                {plan === "eazy-order" && (
+                  <CustomerCare context="requesting a professionally designed custom website or personal domain" shop={shop} label="Ask about a custom website" />
+                )}
+                {data.mode === "test" && <p className="merchant-field-hint">Paystack sandbox checkout.</p>}
+              </div>
+            ) : (
+              <p className="merchant-notice">
+                {data.held
+                  ? "Contact Customer Care about your website hold before checking out."
+                  : "Checkout is temporarily unavailable. You can keep editing and previewing your website."}
+              </p>
+            )}
+          </section>
+
+          <section className="merchant-settings-panel billing-card activation-card">
+            <span className="business-feature-icon">{data.live ? <Check size={21} aria-hidden="true" /> : <LockKeyhole size={21} aria-hidden="true" />}</span>
+            <h2>{data.live ? "Your website is live" : data.held ? "Website on hold" : "Website link locked"}</h2>
+            <p className="activation-address">{shop}</p>
+            {data.live ? <WebsiteActivationLinks business={business} /> : (
+              <p>
+                {data.held
+                  ? "Customer Care can explain the steps to bring your website back online."
+                  : data.active
+                    ? plan === "eazy-plus"
+                      ? "Your plan is active. Publish updates from My Website."
+                      : "Your plan is active. Customer Care can help bring your storefront online."
+                    : "Your site stays private until payment is verified. You can build and preview it in My Website."}
+              </p>
+            )}
+          </section>
+        </div>
+      )}
+
+      <section className="merchant-settings-panel">
+        <h2 className="merchant-inline-icon"><ReceiptText size={20} aria-hidden="true" /> Payment history</h2>
+        {data && (data.payments.length ? (
+          <ul className="billing-receipts">
+            {data.payments.map((payment) => (
+              <li key={payment.reference}>
+                <span>
+                  {date(payment.paid)} · {payment.amountKobo === undefined ? "Manual payment" : formatPlanPrice(payment.amountKobo)}
+                  {payment.kind === "setup" && " · Setup"}
+                  {payment.kind === "renewal" && " · Renewal"}
+                  {payment.mode === "test" && " · Test"}
+                </span>
+                <button className="merchant-logout" type="button" onClick={() => receipt(business.name, payment)}>
+                  <Download size={16} aria-hidden="true" /> Receipt
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : <p>No confirmed payments yet.</p>)}
+        <button
+          type="button"
+          className="merchant-logout"
+          onClick={() => {
+            setLoading(true);
+            setMessage("");
+            setRefresh((value) => value + 1);
+          }}
+        >
+          <RefreshCw size={16} aria-hidden="true" /> Refresh billing
+        </button>
+      </section>
+    </main>
+  );
+}
+
+export function MerchantBilling() {
+  return <Workspace>{(user, business) => <BillingPanel key={user.uid} user={user} business={business} />}</Workspace>;
+}

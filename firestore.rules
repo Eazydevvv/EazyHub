@@ -1,0 +1,341 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isFounder() {
+      return request.auth != null && request.auth.token.get('founder', false) == true;
+    }
+
+    function locationPath(ownerId) {
+      return /databases/$(database)/documents/businessLocations/$(ownerId);
+    }
+
+    function approvalPath(ownerId) {
+      return /databases/$(database)/documents/businessApprovals/$(ownerId);
+    }
+
+    function subscriptionPath(ownerId) {
+      return /databases/$(database)/documents/businessSubscriptions/$(ownerId);
+    }
+
+    function paymentPath(ownerId, paymentId) {
+      return /databases/$(database)/documents/businessSubscriptions/$(ownerId)/payments/$(paymentId);
+    }
+
+    function isOwner(ownerId) {
+      return request.auth != null && request.auth.uid == ownerId;
+    }
+
+    function businessPath(ownerId) {
+      return /databases/$(database)/documents/businesses/$(ownerId);
+    }
+
+    function slugPath(slug) {
+      return /databases/$(database)/documents/shopSlugs/$(slug);
+    }
+
+    function validSlug(slug) {
+      // Keep reserved names in sync with lib/business.ts.
+      return slug is string
+        && slug.size() >= 3
+        && slug.size() <= 40
+        && slug.matches('^[a-z0-9]+(-[a-z0-9]+)*$')
+        && !(slug in [
+          'about', 'account', 'admin', 'api', 'app', 'assets', 'auth', 'billing',
+          'blog', 'cart', 'checkout', 'contact', 'dashboard', 'demo', 'eazyhub',
+          'favicon', 'forgot-password', 'help', 'login', 'logout', 'onboarding',
+          'orders', 'pricing', 'privacy', 'products', 'register', 'robots', 'settings',
+          'shop', 'shops', 'signup', 'sitemap', 'static', 'support', 'terms', 'www'
+        ]);
+    }
+
+    function validImage(image, ownerId, kind) {
+      return image is map
+        && image.keys().hasOnly(['cloud', 'publicId'])
+        && image.cloud is string
+        && image.cloud.matches('^[a-zA-Z0-9_-]{1,64}$')
+        && image.publicId is string
+        && image.publicId.matches('^eazyhub/[a-zA-Z0-9_-]{1,128}/(product|logo|cover)/[a-f0-9]{32}$')
+        && image.publicId.split('/')[1] == ownerId
+        && image.publicId.split('/')[2] == kind;
+    }
+
+    function validOptionalImage(brand, field, ownerId) {
+      return !(field in brand) || validImage(brand[field], ownerId, field);
+    }
+
+    function optionalSocial(socials, key, pattern) {
+      return !(key in socials) || (socials[key] is string && socials[key].size() <= 500
+        && socials[key].matches(pattern));
+    }
+
+    function validSocials(socials) {
+      return socials is map
+        && socials.keys().hasOnly(['instagram', 'tiktok', 'facebook', 'x', 'snapchat', 'youtube', 'website'])
+        && optionalSocial(socials, 'instagram', '^https://www[.]instagram[.]com/[a-zA-Z0-9_.]{1,30}$')
+        && optionalSocial(socials, 'tiktok', '^https://www[.]tiktok[.]com/@[a-zA-Z0-9_.]{1,24}$')
+        && optionalSocial(socials, 'facebook', '^https://www[.]facebook[.]com/([a-zA-Z0-9.]{2,80}|profile[.]php[?]id=[0-9]{1,24})$')
+        && optionalSocial(socials, 'x', '^https://x[.]com/[a-zA-Z0-9_]{1,15}$')
+        && optionalSocial(socials, 'snapchat', '^https://www[.]snapchat[.]com/add/[a-zA-Z][a-zA-Z0-9._-]{1,13}[a-zA-Z0-9]$')
+        && optionalSocial(socials, 'youtube', '^https://www[.]youtube[.]com/(@[a-zA-Z0-9_.-]{3,30}|(channel|c|user)/[a-zA-Z0-9_.-]{1,100})$')
+        && optionalSocial(socials, 'website', '^https://([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?[.])+[a-z][a-z0-9-]{1,62}([/?#][^[:space:]]*)?$');
+    }
+
+    function validLocation(location) {
+      return location.address is string && location.address.size() <= 160
+        && location.city is string && location.city.size() <= 80
+        && location.state is string && location.state.size() <= 48;
+    }
+
+    function validContact(contact) {
+      return contact is map && contact.keys().hasOnly(['socials', 'location'])
+        && validSocials(contact.socials)
+        && (!('location' in contact) || (contact.location is map
+          && contact.location.keys().hasOnly(['address', 'city', 'state'])
+          && validLocation(contact.location)));
+    }
+
+    function matchesPublicLocation(contact, location) {
+      let published = contact.get('location', null);
+      return location.showAddress && (location.address.size() + location.city.size() + location.state.size() > 0)
+        ? published == {'address': location.address, 'city': location.city, 'state': location.state}
+        : published == null;
+    }
+
+    function contactMatchesLocation(ownerId, contact) {
+      let path = locationPath(ownerId);
+      return existsAfter(path)
+        ? matchesPublicLocation(contact, getAfter(path).data)
+        : !('location' in contact);
+    }
+
+    function canChangeStatus(ownerId, before, after) {
+      return after.diff(before).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && after.updatedAt == request.time
+        && ((before.status == 'live' && after.status == 'paused')
+          || (before.status in ['draft', 'paused'] && after.status == 'live' && existsAfter(approvalPath(ownerId))
+            && !existsAfter(/databases/$(database)/documents/businessModeration/$(ownerId))));
+    }
+
+    function validPayment(data) {
+      return data.keys().hasOnly(['startsAt', 'expiresAt', 'reference', 'confirmedAt', 'confirmedBy'])
+        && data.startsAt is timestamp && data.expiresAt is timestamp
+        && data.expiresAt > data.startsAt
+        && data.reference is string && data.reference.size() <= 120
+        && data.confirmedAt == request.time
+        && data.confirmedBy == request.auth.uid;
+    }
+
+    function validDesign(design) {
+      return design is map && design.keys().hasOnly([
+          'personality', 'typography', 'layout', 'hero', 'coverFit', 'focusX', 'focusY', 'motion'
+        ])
+        && design.personality in ['luxury', 'minimal', 'bold', 'vibrant']
+        && design.typography in ['serif', 'clean', 'display', 'rounded']
+        && design.layout in ['grid', 'editorial', 'list']
+        && design.get('hero', 'overlay') in ['full', 'split', 'centered', 'overlay']
+        && design.get('coverFit', 'cover') in ['cover', 'contain']
+        && design.get('focusX', 50) is int && design.get('focusX', 50) >= 0 && design.get('focusX', 50) <= 100
+        && design.get('focusY', 50) is int && design.get('focusY', 50) >= 0 && design.get('focusY', 50) <= 100
+        && design.get('motion', false) is bool;
+    }
+
+    function validBusinessFields(data) {
+      return data.keys().hasAll([
+          'ownerId', 'slug', 'name', 'category', 'whatsappNumber', 'description',
+          'brand', 'plan', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'slug', 'name', 'category', 'whatsappNumber', 'description',
+          'brand', 'plan', 'status', 'createdAt', 'updatedAt', 'contact', 'design'
+        ])
+        && (!('contact' in data) || validContact(data.contact))
+        && (!('design' in data) || validDesign(data.design))
+        && data.name is string
+        && data.name.size() >= 2 && data.name.size() <= 80
+        && data.name.matches('(?s).*[^[:space:]].*')
+        && data.category in ['fashion', 'beauty', 'food', 'home', 'electronics', 'gifts', 'health', 'other']
+        && data.whatsappNumber is string
+        && data.whatsappNumber.matches('^[+]234(70|71|72|80|81|90|91)[0-9]{8}$')
+        && data.description is string
+        && data.description.size() > 0 && data.description.size() <= 500
+        && data.description.matches('(?s).*[^[:space:]].*')
+        && data.brand is map
+        && data.brand.keys().hasOnly(['colour', 'logo', 'cover'])
+        && data.brand.colour is string
+        && data.brand.colour.matches('^#[0-9a-fA-F]{6}$')
+        && validOptionalImage(data.brand, 'logo', data.ownerId)
+        && validOptionalImage(data.brand, 'cover', data.ownerId)
+        && data.updatedAt == request.time;
+    }
+
+    function createsReservation(slug) {
+      let path = slugPath(slug);
+      return !exists(path)
+        && existsAfter(path)
+        && getAfter(path).data.slug == slug;
+    }
+
+    function createsBusiness(ownerId, slug) {
+      let path = businessPath(ownerId);
+      return !exists(path)
+        && existsAfter(path)
+        && getAfter(path).data.ownerId == ownerId
+        && getAfter(path).data.slug == slug;
+    }
+
+    function validSizeAt(sizes, index) {
+      return sizes.size() <= index
+        || (sizes[index] is string
+          && sizes[index].size() >= 1 && sizes[index].size() <= 20
+          && sizes[index].matches('.*[^[:space:]].*'));
+    }
+
+    function validProduct(data, ownerId) {
+      return data.keys().hasAll(['name', 'description', 'priceKobo', 'category',
+          'sizes', 'available', 'images', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'description', 'priceKobo', 'category',
+          'sizes', 'available', 'images', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() <= 80
+        && data.name.matches('.*[^[:space:]].*')
+        && data.description is string && data.description.size() <= 1000
+        && data.description.matches('(?s).*[^[:space:]].*')
+        && data.priceKobo is int && data.priceKobo > 0 && data.priceKobo <= 9999999999
+        && data.category is string && data.category.size() <= 50
+        && data.category.matches('.*[^[:space:]].*')
+        && data.available is bool
+        && data.sizes is list && data.sizes.size() <= 8
+        && data.sizes.toSet().size() == data.sizes.size()
+        && validSizeAt(data.sizes, 0) && validSizeAt(data.sizes, 1)
+        && validSizeAt(data.sizes, 2) && validSizeAt(data.sizes, 3)
+        && validSizeAt(data.sizes, 4) && validSizeAt(data.sizes, 5)
+        && validSizeAt(data.sizes, 6) && validSizeAt(data.sizes, 7)
+        && data.images is list && data.images.size() <= 3
+        && (data.images.size() < 1 || validImage(data.images[0], ownerId, 'product'))
+        && (data.images.size() < 2 || validImage(data.images[1], ownerId, 'product'))
+        && (data.images.size() < 3 || validImage(data.images[2], ownerId, 'product'))
+        && data.updatedAt == request.time;
+    }
+
+    function canWriteProducts(ownerId) {
+      return isOwner(ownerId)
+        && get(businessPath(ownerId)).data.ownerId == ownerId
+        && get(businessPath(ownerId)).data.plan in ['eazy-order', 'eazy-plus'];
+    }
+
+    match /businesses/{ownerId} {
+      allow get: if isOwner(ownerId) || isFounder();
+      // Public shops are served by the subscription-checked server route.
+      allow list: if isFounder();
+
+      allow create: if isOwner(ownerId)
+        && validBusinessFields(request.resource.data)
+        && request.resource.data.ownerId == ownerId
+        && validSlug(request.resource.data.slug)
+        && request.resource.data.plan in ['eazy-order', 'eazy-plus']
+        && !('contact' in request.resource.data)
+        && request.resource.data.status == 'draft'
+        && request.resource.data.createdAt == request.time
+        && createsReservation(request.resource.data.slug);
+
+      allow update: if isOwner(ownerId)
+        && resource.data.ownerId == ownerId
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['name', 'category', 'whatsappNumber', 'description', 'brand', 'updatedAt', 'contact', 'design'])
+        && validBusinessFields(request.resource.data)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['contact'])
+          || contactMatchesLocation(ownerId, request.resource.data.get('contact', {})));
+
+      allow update: if isFounder() && canChangeStatus(ownerId, resource.data, request.resource.data);
+
+      match /products/{productId} {
+        allow read: if isFounder() || (isOwner(ownerId) && get(businessPath(ownerId)).data.ownerId == ownerId);
+
+        // Only ten document IDs may be created, even through the SDK or REST API.
+        allow create: if canWriteProducts(ownerId)
+          && productId.matches('^slot-(0[1-9]|10)$')
+          && validProduct(request.resource.data, ownerId)
+          && request.resource.data.createdAt == request.time;
+
+        allow update: if canWriteProducts(ownerId)
+          && validProduct(request.resource.data, ownerId)
+          && request.resource.data.createdAt == resource.data.createdAt;
+
+        allow delete: if canWriteProducts(ownerId);
+      }
+    }
+
+    match /businessLocations/{ownerId} {
+      allow get: if isOwner(ownerId);
+      allow create, update: if isOwner(ownerId)
+        && exists(businessPath(ownerId))
+        && request.resource.data.keys().hasOnly(['address', 'city', 'state', 'showAddress', 'updatedAt'])
+        && validLocation(request.resource.data)
+        && request.resource.data.showAddress is bool
+        && request.resource.data.updatedAt == request.time
+        && matchesPublicLocation(getAfter(businessPath(ownerId)).data.get('contact', {}), request.resource.data);
+    }
+
+    match /businessApprovals/{ownerId} {
+      allow read: if isFounder();
+      allow create: if isFounder() && exists(businessPath(ownerId))
+        && request.resource.data.keys().hasOnly(['approvedAt', 'approvedBy'])
+        && request.resource.data.approvedAt == request.time
+        && request.resource.data.approvedBy == request.auth.uid;
+    }
+
+    match /businessModeration/{ownerId} {
+      allow read: if isFounder();
+      allow create, update: if isFounder() && exists(businessPath(ownerId))
+        && request.resource.data.keys().hasOnly(['state', 'updatedAt', 'updatedBy'])
+        && request.resource.data.state in ['flagged', 'blocked']
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if isFounder();
+    }
+
+    match /businessSubscriptions/{ownerId} {
+      allow read: if isFounder();
+      allow create, update: if isFounder() && exists(businessPath(ownerId))
+        && request.resource.data.keys().hasOnly(['paymentId', 'payment'])
+        && request.resource.data.paymentId is string
+        && request.resource.data.paymentId.matches('^[a-zA-Z0-9]{20}$')
+        && validPayment(request.resource.data.payment)
+        && !exists(paymentPath(ownerId, request.resource.data.paymentId))
+        && existsAfter(paymentPath(ownerId, request.resource.data.paymentId))
+        && getAfter(paymentPath(ownerId, request.resource.data.paymentId)).data == request.resource.data.payment;
+
+      match /payments/{paymentId} {
+        allow read: if isFounder();
+        allow create: if isFounder() && exists(businessPath(ownerId)) && validPayment(request.resource.data)
+          && existsAfter(subscriptionPath(ownerId))
+          && getAfter(subscriptionPath(ownerId)).data.paymentId == paymentId
+          && getAfter(subscriptionPath(ownerId)).data.payment == request.resource.data;
+      }
+    }
+
+    // Only the server-side Eazy Magic transaction can access usage records.
+    match /magicUsage/{document=**} {
+      allow read, write: if false;
+    }
+
+    match /websites/{document=**} { allow read, write: if false; }
+    match /customDomains/{document=**} { allow read, write: if false; }
+    match /billingPayments/{document=**} { allow read, write: if false; }
+    match /billingLimits/{document=**} { allow read, write: if false; }
+    match /billingCharges/{document=**} { allow read, write: if false; }
+    match /customAiUsage/{document=**} { allow read, write: if false; }
+    match /customAiClients/{document=**} { allow read, write: if false; }
+
+    match /shopSlugs/{slug} {
+      // Authenticated availability checks reveal only the reserved address and timestamp.
+      allow get: if request.auth != null;
+      allow create: if request.auth != null
+        && validSlug(slug)
+        && request.resource.data.keys().hasOnly(['slug', 'createdAt'])
+        && request.resource.data.slug == slug
+        && request.resource.data.createdAt == request.time
+        && createsBusiness(request.auth.uid, slug);
+    }
+  }
+}

@@ -1,0 +1,139 @@
+/* Only storefronts with new studio settings receive these overrides. Legacy themes and MÉRA retain their old styling. */
+.shopfront[data-studio] { --studio-button-radius: 0; overflow-wrap: anywhere; }
+.shopfront[data-paper] {
+  --shop-paper: var(--studio-paper);
+  --shop-text: var(--studio-ink);
+  --shop-muted: var(--studio-ink);
+  --shop-border: color-mix(in srgb, var(--studio-ink) 26%, var(--studio-paper));
+}
+.shopfront[data-body] { font-family: var(--studio-body); }
+.shopfront[data-heading] { --shop-heading: var(--studio-heading); }
+.shopfront[data-heading] :is(.shop-wordmark, .shop-hero h1, .shop-collection h2, .shop-about h2, .shop-contact h2, .shop-product h3, .shop-bag-panel h2, .shop-footer > p:first-child) {
+  font-family: var(--studio-heading);
+}
+.shopfront[data-studio] .shop-hero-copy h1 { font-size: clamp(2.1rem, 6cqw, 5.2rem); line-height: 1.04; text-wrap: balance; }
+.shopfront[data-studio] :is(.shop-product h3,.shop-collection h2,.shop-about h2,.shop-contact h2) { overflow-wrap: anywhere; }
+.shopfront[data-studio] .shop-wrap { padding-inline: clamp(.8rem, 3.5cqw, 2.6rem); }
+.shopfront[data-studio] .shop-product-description { overflow-wrap: anywhere; }
+.shopfront[data-studio] .shop-header nav { flex-wrap: wrap; gap: .25rem clamp(.55rem, 2cqw, 1.25rem); }
+.shopfront[data-studio] .shop-wordmark { font-size: clamp(1rem, 3.2cqw, 1.5rem); }
+.shopfront[data-studio] .shop-header nav a { min-height: 44px; }
+.shopfront[data-studio] .shop-hero-links { gap: .55rem .8rem; }
+.shopfront[data-studio] .shop-product-photos { flex-wrap: wrap; }
+.shopfront[data-studio] .shop-collection .shop-product-grid { gap: clamp(.8rem, 2.8cqw, 1.65rem); }
+
+/* Button variants preserve readable text and the checkout action. */
+.shopfront[data-button-shape="sharp"] { --studio-button-radius: 0; }
+.shopfront[data-button-shape="soft"] { --studio-button-radius: .65rem; }
+.shopfront[data-button-shape="pill"] { --studio-button-radius: 999px; }
+.shopfront[data-button-shape] :is(.shop-hero-action, .shop-add, .shop-primary, .shop-category-filter button, .shop-sizes button, .shop-icon-button, .shop-socials a) { border-radius: var(--studio-button-radius); }
+.shopfront[data-studio] .shop-hero-action, .shopfront[data-studio] .shop-primary {
+  background: var(--studio-button); color: var(--studio-on-button); border: 1px solid var(--studio-button);
+}
+.shopfront[data-studio] .shop-add:not(:disabled) { border-color: var(--studio-button); background: transparent; color: var(--shop-text); }
+.shopfront[data-studio] .shop-add:hover:not(:disabled),
+.shopfront[data-studio][data-button-style="solid"] .shop-add:not(:disabled) {
+  background: var(--studio-button); color: var(--studio-on-button);
+}
+.shopfront[data-button-style="outline"] .shop-hero-action { color: inherit; border-color: currentColor; background: transparent; }
+.shopfront[data-button-style="outline"] .shop-hero-action:hover { background: var(--studio-button); color: var(--studio-on-button); border-color: var(--studio-button); }
+.shopfront[data-studio] :is(.shop-hero-action,.shop-add,.shop-primary) { min-height: 44px; font-size: .76rem; line-height: 1.25; text-align: center; padding-inline: .85rem; }
+.shopfront[data-studio] .shop-product[data-available="false"] .shop-add { opacity: .75; }
+
+/* Section colours derive their own contrast; do not use a dark-page text colour on light labels. */
+.shopfront[data-paper] .shop-product-image > span { color: #24241f; }
+.shopfront[data-paper] .shop-product[data-available="false"] .shop-product-image > span { background: #24241f; color: #fff; }
+.shopfront[data-paper] .shop-empty { background: color-mix(in srgb, var(--shop-paper) 90%, var(--shop-text)); }
+.shopfront[data-paper] .shop-about { background: color-mix(in srgb, var(--shop-paper) 91%, var(--shop-text)); color: var(--shop-text); }
+.shopfront[data-paper]:not([data-hero="overlay"]) .shop-hero { background: var(--shop-paper); color: var(--shop-text); }
+.shopfront[data-paper][data-hero="overlay"] .shop-hero:not(.shop-hero-photo) { background: var(--shop-paper); color: var(--shop-text); }
+.shopfront[data-hero-colour]:not([data-hero="overlay"]) .shop-hero,
+.shopfront[data-hero-colour][data-hero="overlay"] .shop-hero:not(.shop-hero-photo) { background: var(--studio-hero); color: var(--studio-hero-ink); }
+.shopfront[data-hero-colour][data-hero="overlay"] .shop-hero-photo { background: var(--studio-hero); color: #fff; }
+.shopfront[data-story-colour] .shop-about { background: var(--studio-story); color: var(--studio-story-ink); }
+.shopfront[data-story-colour] .shop-about > p:last-child { color: var(--studio-story-ink); }
+.shopfront[data-footer-colour] .shop-footer { background: var(--studio-footer); color: var(--studio-footer-ink); }
+.shopfront[data-studio] .shop-product-image { color: #7a7466; }
+
+/* Header layout. Navigation and cart remain accessible on every layout. */
+.shopfront[data-header="left"] .shop-wordmark { justify-self: start; }
+.shopfront[data-header="centered"] .shop-header-inner { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .15rem .6rem; padding-top: .55rem; }
+.shopfront[data-header="centered"] .shop-wordmark { grid-area: 1 / 1; justify-self: center; }
+.shopfront[data-header="centered"] .shop-cart-trigger { grid-area: 1 / 2; justify-self: end; }
+.shopfront[data-header="centered"] .shop-header nav { grid-area: 2 / 1 / 3 / -1; justify-content: center; border-top: 1px solid var(--shop-border); }
+@container shop (min-width: 36rem) {
+  .shopfront[data-header="centered"] .shop-header-inner { grid-template-columns: minmax(0,1fr) minmax(0,2fr) minmax(0,1fr); }
+  .shopfront[data-header="centered"] .shop-wordmark { grid-area: 1 / 2; }
+  .shopfront[data-header="centered"] .shop-cart-trigger { grid-area: 1 / 3; }
+}
+.shopfront[data-header="compact"] .shop-header-inner { min-height: 3.2rem; }
+.shopfront[data-header="compact"] .shop-wordmark { font-size: 1.05rem; }
+
+/* Product cards and ratios. Existing list / single-product layout is retained. */
+.shopfront[data-card="plain"] .shop-product { border: 0; padding: 0; }
+.shopfront[data-card="bordered"] .shop-product,
+.shopfront[data-card="raised"] .shop-product { padding: clamp(.55rem,1.5cqw,.9rem); border-radius: .85rem; border: 1px solid var(--shop-border); }
+.shopfront[data-card="raised"] .shop-product { background: color-mix(in srgb, var(--shop-paper) 96%, var(--shop-text)); box-shadow: 0 .55rem 1.4rem #151b1710; }
+.shopfront[data-card="bordered"] .shop-product-image, .shopfront[data-card="raised"] .shop-product-image { border-radius: .5rem; }
+.shopfront[data-image-ratio="square"] { --studio-ratio: 1; }
+.shopfront[data-image-ratio="portrait"] { --studio-ratio: 4 / 5; }
+.shopfront[data-image-ratio="landscape"] { --studio-ratio: 4 / 3; }
+.shopfront[data-image-ratio] .shop-collection .shop-product-grid .shop-product .shop-product-image { aspect-ratio: var(--studio-ratio); }
+.shopfront[data-studio] .shop-product > .shop-add { margin-top: .8rem; }
+@container shop (max-width: 24rem) {
+  .shopfront[data-studio][data-layout="list"] .shop-product-grid .shop-product { display: flex; }
+  .shopfront[data-studio][data-layout="list"] .shop-product .shop-add { width: 100%; }
+}
+
+/* Control the height independently from image fit and focal point. */
+.shopfront[data-cover-height="short"] { --studio-cover-height: clamp(13rem, 34cqw, 22rem); }
+.shopfront[data-cover-height="medium"] { --studio-cover-height: clamp(18rem, 49cqw, 32rem); }
+.shopfront[data-cover-height="tall"] { --studio-cover-height: clamp(23rem, 65cqw, 44rem); }
+.shopfront[data-cover-height] .shop-hero:not(.shop-hero-photo),
+.shopfront[data-cover-height][data-hero="overlay"] .shop-hero-photo { min-height: var(--studio-cover-height); }
+.shopfront[data-cover-height]:is([data-hero="full"],[data-hero="centered"],[data-hero="split"]) .shop-hero-photo > picture {
+  height: var(--studio-cover-height); min-height: 0; max-height: none; aspect-ratio: auto;
+}
+.shopfront[data-studio][data-hero="overlay"] .shop-hero-photo::after { background: linear-gradient(90deg,#15130ee8,#15130ebf); }
+.shopfront[data-studio]:is([data-hero="full"],[data-hero="centered"],[data-hero="split"]) .shop-hero-photo > picture { background: var(--studio-hero,var(--shop-paper)); }
+@container shop (min-width: 44rem) {
+  .shopfront[data-cover-height][data-hero="split"] .shop-hero-photo > picture { height: auto; min-height: var(--studio-cover-height); }
+}
+
+.shopfront[data-space="tight"] { --studio-section-space: clamp(1.5rem,3cqw,2.5rem); }
+.shopfront[data-space="balanced"] { --studio-section-space: clamp(2rem,5cqw,4rem); }
+.shopfront[data-space="airy"] { --studio-section-space: clamp(2.75rem,8cqw,6rem); }
+.shopfront[data-space] :is(.shop-collection,.shop-about,.shop-contact,.shop-hero-copy) { padding-block: var(--studio-section-space); }
+.shopfront[data-studio] .shop-about, .shopfront[data-studio] .shop-contact, .shopfront[data-studio] .shop-collection { scroll-margin-top: 8rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .shopfront[data-studio][data-motion="true"] :is(.shop-add,.shop-primary,.shop-hero-action,.shop-category-filter button,.shop-sizes button) { transition: background .18s ease, color .18s ease, transform .18s ease, box-shadow .18s ease; }
+  .shopfront[data-studio][data-motion="true"] :is(.shop-add,.shop-primary,.shop-hero-action):hover:not(:disabled) { transform: translateY(-1px); }
+  .shopfront[data-studio][data-motion="true"] .shop-hero-copy { animation: studio-appear .45s ease both; }
+  @keyframes studio-appear { from {opacity: 0; transform: translateY(6px);} to {opacity: 1; transform: translateY(0);} }
+}
+
+.shop-sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* The legacy shared image rule gives hero images z-index:-2.
+   Non-overlay covers are grid items with backgrounds, so that negative layer
+   can hide the image behind the background. Isolate the photo and keep its
+   image in its own visible stacking context for every hero layout. */
+.shopfront:is([data-hero="full"], [data-hero="split"], [data-hero="centered"]) .shop-hero-photo > picture {
+  z-index: 0;
+  isolation: isolate;
+  overflow: hidden;
+  min-width: 0;
+}
+.shopfront[data-hero] .shop-hero-photo > picture > img {
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: var(--cover-fit, contain);
+  object-position: var(--cover-position, 50% 50%);
+}
+.shopfront[data-hero="overlay"] .shop-hero-photo > picture {
+  isolation: isolate;
+  overflow: hidden;
+}

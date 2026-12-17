@@ -1,0 +1,20 @@
+.founder-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; padding: .8rem max(1rem, calc((100vw - 70rem) / 2)); border-bottom: 1px solid var(--line); background: #eef1e6; }
+.founder-header nav a { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 700; color: var(--green); }
+.founder-main { width: min(100%, 74rem); }
+.founder-filters { display: grid; gap: .7rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
+.founder-list { display: grid; gap: .8rem; }
+.founder-card { display: grid; gap: .85rem; padding: clamp(.85rem, 3vw, 1.35rem); border: 1px solid var(--line); border-radius: .8rem; background: #fffefa; overflow-wrap: anywhere; }
+.founder-card > header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .45rem; }
+.founder-card h2 { font-size: 1.2rem; font-weight: 740; }
+.founder-url { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .35rem; color: var(--green); font-size: .88rem; }
+a.founder-url { min-height: 2rem; text-decoration: underline; text-underline-offset: .15em; }
+.founder-card dl { display: grid; gap: .55rem 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+.founder-card dt { color: var(--muted); font-size: .78rem; }
+.founder-card dd { font-size: .9rem; }
+.founder-owner-id { font-family: monospace; color: var(--muted); }
+.founder-actions, .founder-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.founder-pagination { justify-content: flex-end; }
+.founder-payment { border-top: 1px solid var(--line); }
+.founder-payment summary { display: flex; gap: .45rem; align-items: center; min-height: 2.75rem; cursor: pointer; color: var(--green); font-weight: 680; font-size: .9rem; }
+.founder-payment .merchant-form { margin-top: .35rem; }
+.founder-payment .merchant-button { justify-self: start; }
