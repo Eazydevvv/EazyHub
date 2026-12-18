@@ -281,3 +281,34 @@
   .landing .landing-plan:hover, .landing .landing-design-example:hover { box-shadow: 0 8px 26px #213b2422; }
   @keyframes landing-arrive { from { opacity: .65; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 }
+
+@media (max-width: 57.99rem) {
+  .landing-header .landing-nav {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+    padding-block: 14px;
+    min-width: 0;
+  }
+
+  .landing-nav nav {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 10px;
+    width: 100%;
+  }
+
+  .landing-nav nav a {
+    justify-content: center;
+    white-space: normal;
+    text-align: center;
+    min-height: 44px;
+  }
+
+  .landing-nav-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+}

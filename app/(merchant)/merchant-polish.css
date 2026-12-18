@@ -159,3 +159,42 @@
 @media (prefers-reduced-motion: reduce) {
   .merchant .merchant-spinner { animation: none; }
 }
+@media (max-width: 57.99rem) {
+  .merchant-workspace .merchant-workspace-nav {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    gap: 12px;
+  }
+
+  .merchant-workspace .merchant-workspace-nav nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-column: 1 / -1;
+    width: 100%;
+    min-width: 0;
+    gap: 6px;
+    overflow: visible;
+  }
+
+  .merchant-workspace .merchant-workspace-nav nav a {
+    padding: 10px;
+    min-height: 44px;
+    border-radius: 10px;
+    white-space: normal;
+    background: #ffffff80;
+  }
+
+  .merchant-workspace-nav nav a[aria-current="page"] {
+    background: #235640;
+    color: white;
+    text-decoration: none;
+  }
+
+  .activation-address {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+}
