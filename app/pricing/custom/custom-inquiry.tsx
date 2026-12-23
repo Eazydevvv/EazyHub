@@ -46,7 +46,7 @@ export function CustomInquiry({ ai }: { ai: boolean }) {
         {ai && <button type="button" disabled={!submitted || busy} onClick={() => void generate()}><Sparkles size={17} aria-hidden="true" /> {busy ? "Drafting…" : "Draft with Eazy Magic"}</button>}
       </div>
       {message && <p role="status">{message}</p>}
-      {!ai && <p>AI drafting is currently unavailable. You can review a manual brief.</p>}
+      {!ai && <p>Review your brief and send it to us on WhatsApp.</p>}
     </form>
     <section aria-label="Reviewed project brief">
       <h2>Review your brief</h2>

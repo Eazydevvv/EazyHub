@@ -1,4 +1,6 @@
-import { LaunchCountdown } from "./launch-countdown";
+import { LandingMenu } from "./_components/landing-menu";
+import { capacityPrices, capacityTiers } from "@/lib/product-capacity";
+import { ChristmasBanner, ChristmasOfferProvider, LaunchCountdown } from "./launch-countdown";
 import {
   ArrowDownRight, ArrowRight, ArrowUpRight, Check, ChevronDown, Globe2,
   LayoutDashboard, Link2, MessageCircle, Package, Palette, ShoppingBag, Store,
@@ -7,7 +9,7 @@ import Image from "next/image";
 import Link from "next/link";
 import "./landing.css";
 import { CustomerCare } from "./_components/customer-care";
-import { EAZY_CUSTOM_STARTING_PRICE_KOBO, EAZY_ORDER_LAUNCH_LIMIT, formatPlanPrice, planPrice, renewalPlanPrice } from "@/lib/plans";
+import { EAZY_CUSTOM_STARTING_PRICE_KOBO, EAZY_ORDER_LAUNCH_LIMIT, formatPlanPrice, renewalPlanPrice } from "@/lib/plans";
 
 const steps = [
   { label: "Make it yours", detail: "Add up to ten products and choose the design, colours and type that suit your business.", icon: Palette },
@@ -26,9 +28,9 @@ const questions = [
   { question: "How do customers place an order?", answer: "Customers add items to their bag and send a prefilled order to your WhatsApp. You can then confirm availability, delivery and payment in the conversation." },
   { question: "Can I use my shop link on Instagram or WhatsApp?", answer: "Yes. Once your shop is live, put the link in your Instagram bio, share it in WhatsApp chats or post it on any social platform you use." },
   { question: "How do customers pay for an order?", answer: "Arrange payment and delivery directly with your customer in WhatsApp." },
-  { question: "What is Eazy Magic?", answer: "Get a design recommendation from a short brief or ask for help with saved descriptions. Eazy Order includes three successful generations per active subscription year when Eazy Magic is available." },
-  { question: "What does the Eazy Order launch fee include?", answer: `The ${formatPlanPrice(planPrice("eazy-order"))} setup payment includes your first 12 months of hosting. After that, renew for ${formatPlanPrice(renewalPlanPrice("eazy-order"))} per year. You choose when to renew; there are no automatic deductions.` },
-  { question: "Is the launch offer limited?", answer: `We are offering Eazy Order to our first ${EAZY_ORDER_LAUNCH_LIMIT} paying businesses at the introductory setup price. Existing merchants can continue renewing when the launch offer closes.` },
+  { question: "Do I need to design the website myself?", answer: "No. EazyHub starts with a storefront suited to your category, using your business details and product photos. You can personalize it with the Design Studio before paying." },
+  { question: "What does the Eazy Order launch fee include?", answer: `Your setup payment includes your first 12 months of hosting. After that, renew for ${formatPlanPrice(renewalPlanPrice("eazy-order"))} per year. You choose when to renew; there are no automatic deductions.` },
+  { question: "Is the launch offer limited?", answer: `The first ${EAZY_ORDER_LAUNCH_LIMIT} businesses to pay through our launch checkout get ₦10,000 setup. Once those places sell out, new shops pay ₦15,000. Hosting renewal stays ₦6,000 a year.` },
   { question: "Can I use my own domain?", answer: "Yes, customer care can help with a domain you already own or with purchasing one. Registration, renewal and connection fees are separate and quoted before setup." },
   { question: "What if I need a multi-page website?", answer: "Choose Eazy Custom. Tell us what your business needs and we will agree on the design, pages, price, hosting and ongoing maintenance before work starts." },
 ];
@@ -43,7 +45,7 @@ function StorefrontPreview() {
       <figure className="landing-preview" aria-label="Preview of the MÉRA Studio demo storefront">
         <div className="landing-preview-browser">
           <span className="landing-preview-dots" aria-hidden="true"><i /><i /><i /></span>
-          <span><Link2 aria-hidden="true" size={12} /> eazyhub.ng/demo</span>
+          <span><Link2 aria-hidden="true" size={12} /> MÉRA Studio · Demo</span>
         </div>
         <div className="landing-preview-nav">
           <strong>MÉRA<span>.</span></strong>
@@ -84,16 +86,12 @@ function StorefrontPreview() {
 
 export default function LandingPage() {
   return (
-    <div className="landing">
+    <ChristmasOfferProvider><div className="landing">
+      <ChristmasBanner />
       <header className="landing-header">
         <div className="landing-wrap landing-nav">
           <LandingBrand />
-          <nav aria-label="Main navigation">
-            <a href="#how-it-works">How it works</a>
-            <a href="#designs">Design examples</a>
-            <a href="#pricing">Pricing</a>
-            <a href="#faqs">FAQs</a>
-          </nav>
+          <LandingMenu />
           <div className="landing-nav-actions">
             <Link href="/login">Log in</Link>
             <Link href="/signup" className="landing-button landing-button-small">Get started <ArrowRight aria-hidden="true" size={16} /></Link>
@@ -105,10 +103,10 @@ export default function LandingPage() {
         <section className="landing-wrap landing-hero" aria-labelledby="landing-title">
           <div className="landing-hero-copy">
             <p className="landing-kicker"><span /> For Nigerian businesses</p>
-            <h1 id="landing-title">An online shop for your <em>WhatsApp business.</em></h1>
-            <p>Share your catalogue on WhatsApp, Instagram or anywhere customers find you. They choose their items and send a complete order straight to your chat.</p>
+            <h1 id="landing-title">Your own shop. <em>Orders on WhatsApp.</em></h1>
+            <p>Add your products and get a shop link to share. Customers pick what they want and send the full order straight to your WhatsApp.</p>
             <div className="landing-actions">
-              <Link href="/signup" className="landing-button">Get started <ArrowRight aria-hidden="true" size={19} /></Link>
+              <Link href="/signup" className="landing-button">Build my shop <ArrowRight aria-hidden="true" size={19} /></Link>
               <Link href="/demo" className="landing-button landing-button-outline">View demo <ArrowUpRight aria-hidden="true" size={18} /></Link>
             </div>
           </div>
@@ -153,7 +151,7 @@ export default function LandingPage() {
           <div className="landing-section-intro">
             <p className="landing-kicker"><span /> Storefront designs</p>
             <h2 id="designs-title">Choose a look that suits what you sell.</h2>
-            <p>Four personalities, with your own colours, typography and product layout.</p>
+            <p>Start with a design tailored to your business category. Customize colours, fonts, product layouts and more.</p>
           </div>
           <div className="landing-design-grid">
             {[
@@ -205,15 +203,14 @@ export default function LandingPage() {
             <div className="landing-plans" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 22rem), 1fr))", alignItems: "stretch" }}>
               <article className="landing-plan landing-plan-featured">
                 <h3>Eazy Order</h3>
-                <p><strong>Launch offer for the first {EAZY_ORDER_LAUNCH_LIMIT} businesses</strong></p>
-                <LaunchCountdown />
-                <p className="landing-plan-price">{formatPlanPrice(planPrice("eazy-order"))} <small>setup</small></p>
+                <LaunchCountdown landing />
                 <p>Includes your first 12 months of hosting.</p>
                 <ul>
-                  {["Four professional storefront designs", "Up to 10 products with easy editing", "Private previews before activation", "Merchant dashboard and sold-out controls", "Shopping cart and WhatsApp ordering", "Three Eazy Magic generations per active subscription year", "Business address and social media links", "Your included EazyHub website link", "Optional personal domain setup via Customer Care"].map((feature) => (
+                  {["Eight business-category starter designs", "10 products included; optional 20, 50 or 100-product upgrades", "Private previews before activation", "Merchant dashboard and sold-out controls", "Shopping cart and WhatsApp ordering", "Business address and social media links", "Your included EazyHub website link", "Optional personal domain setup via Customer Care"].map((feature) => (
                     <li key={feature}><Check aria-hidden="true" size={17} /> {feature}</li>
                   ))}
                 </ul>
+                <p>Optional capacity upgrades: {capacityTiers.map(tier => `${tier} products · ${formatPlanPrice(capacityPrices[tier])}/year`).join("  |  ")}.</p>
                 <p><strong>{formatPlanPrice(renewalPlanPrice("eazy-order"))}/year</strong> for hosting renewal after the first year. Domain charges are separate.</p>
                 <Link href="/signup" className="landing-button landing-button-light">Build your shop <ArrowRight aria-hidden="true" size={18} /></Link>
               </article>
@@ -223,7 +220,7 @@ export default function LandingPage() {
                 <p className="landing-plan-price">{formatPlanPrice(EAZY_CUSTOM_STARTING_PRICE_KOBO)} <small>from · one-time setup</small></p>
                 <p>Tell us what you need. We’ll agree on a tailored website and quotation.</p>
                 <ul>
-                  {["Personalized website design and branding", "Multiple pages for your business", "Custom sections and features based on your brief", "AI-assisted project planning", "Personal domain connection support", "Direct communication with our developer"].map((feature) => (
+                  {["Personalized website design and branding", "Multiple pages for your business", "Custom sections and features based on your brief", "Personal domain connection support", "Direct communication with our developer"].map((feature) => (
                     <li key={feature}><Check aria-hidden="true" size={17} /> {feature}</li>
                   ))}
                 </ul>
@@ -254,7 +251,7 @@ export default function LandingPage() {
           <div>
             <ArrowDownRight aria-hidden="true" />
             <h2 id="cta-title">Build first. Go live when you’re ready.</h2>
-            <Link href="/signup" className="landing-button">Get started <ArrowRight aria-hidden="true" size={19} /></Link>
+            <Link href="/signup" className="landing-button">Build my shop <ArrowRight aria-hidden="true" size={19} /></Link>
           </div>
         </section>
       </main>
@@ -271,6 +268,6 @@ export default function LandingPage() {
           </nav>
         </div>
       </footer>
-    </div>
+    </div></ChristmasOfferProvider>
   );
 }

@@ -1,3 +1,4 @@
+import { LoadingView } from "@/app/_components/loading-view";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -17,5 +18,5 @@ async function PublishedPage({ params }: { params: Params }) {
 }
 
 export default function SitePage({ params }: { params: Params }) {
-  return <Suspense fallback={<main role="status">Loading website…</main>}><PublishedPage params={params} /></Suspense>;
+  return <Suspense fallback={<LoadingView shop message="Loading shop…" />}><PublishedPage params={params} /></Suspense>;
 }

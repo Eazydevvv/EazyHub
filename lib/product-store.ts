@@ -1,8 +1,9 @@
 import { FirebaseError } from "firebase/app";
 import {
-  collection, doc, getDocFromServer, onSnapshot, runTransaction, serverTimestamp,
+  collection, doc, getDocsFromServer, onSnapshot, runTransaction, serverTimestamp,
 } from "firebase/firestore";
-import { PRODUCT_SLOTS, type Product, type ProductInput } from "./product";
+import { type Product, type ProductInput } from "./product";
+import { currentProductCapacity, productSlot, withinProductCapacity } from "./product-capacity";
 
 export class ProductLimitError extends Error {}
 
@@ -26,21 +27,25 @@ export async function watchProducts(
 export async function addProduct(ownerId: string, product: ProductInput) {
   const { db } = await import("./firebase");
   const products = collection(db, "businesses", ownerId, "products");
-  const slots = PRODUCT_SLOTS.map((slot) => doc(products, slot));
-  try {
-    await runTransaction(db, async (transaction) => {
-      const snapshots = await Promise.all(slots.map((slot) => transaction.get(slot)));
-      const openSlot = snapshots.find((snapshot) => !snapshot.exists());
-      if (!openSlot) throw new ProductLimitError();
-      transaction.set(openSlot.ref, { ...product, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+  // Read occupied slots once; a transaction checks the selected slot and paid
+  // allowance again, preventing simultaneous creates from overwriting each other.
+  const capacityRef = doc(db, "productCapacity", ownerId);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const occupied = new Set((await getDocsFromServer(products)).docs.map(item => item.id));
+    const result = await runTransaction(db, async (transaction) => {
+      const capacity = currentProductCapacity((await transaction.get(capacityRef)).data());
+      const slot = Array.from({ length: capacity.limit }, (_, index) => productSlot(index + 1))
+        .find(id => !occupied.has(id));
+      if (!slot) throw new ProductLimitError();
+      const ref = doc(products, slot);
+      if ((await transaction.get(ref)).exists()) return false;
+      if (!withinProductCapacity(slot, capacity.limit)) throw new ProductLimitError();
+      transaction.set(ref, { ...product, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+      return true;
     });
-  } catch (error) {
-    if (error instanceof FirebaseError && error.code === "permission-denied") {
-      const current = await Promise.all(slots.map((slot) => getDocFromServer(slot))).catch(() => null);
-      if (current?.every((snapshot) => snapshot.exists())) throw new ProductLimitError();
-    }
-    throw error;
+    if (result) return;
   }
+  throw new Error("Your product list changed. Try adding the product again.");
 }
 
 export async function updateProduct(ownerId: string, id: string, product: ProductInput, createdAt: Product["createdAt"]) {
@@ -71,7 +76,7 @@ export async function removeProduct(ownerId: string, product: Product) {
 }
 
 export function productErrorMessage(error: unknown, fallback: string) {
-  if (error instanceof ProductLimitError) return "Your Eazy Order shop can hold 10 products. Delete a product to make room.";
+  if (error instanceof ProductLimitError) return "You’ve reached your product limit. Upgrade in Billing or delete a product to make room.";
   if (error instanceof FirebaseError) {
     if (error.code === "permission-denied") return "Firestore blocked this change. Check that the latest EazyHub rules are published.";
     if (error.code === "unavailable" || error.code === "deadline-exceeded") return "Check your internet connection and try again.";

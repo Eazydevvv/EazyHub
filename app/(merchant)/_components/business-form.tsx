@@ -22,6 +22,7 @@ import {
 } from "@/lib/business-store";
 import type { ShopImage } from "@/lib/shop-image";
 import { isPaidPlan } from "@/lib/plans";
+import { industryStyles } from "@/lib/shop-design";
 import { Spinner } from "./brand";
 import { ImagePicker } from "./image-picker";
 import { WritingAssist } from "./eazy-magic";
@@ -41,6 +42,8 @@ export function BusinessForm({ ownerId, business, media, magicAvailable = false,
   const [slugInput, setSlugInput] = useState(business?.slug ?? "");
   const [descriptionDraft, setDescriptionDraft] = useState(business?.description ?? "");
   const [colour, setColour] = useState(business?.brand.colour ?? DEFAULT_BRAND_COLOUR);
+  const [colourChosen, setColourChosen] = useState(false);
+  const [starterCategory, setStarterCategory] = useState(business?.category ?? "other");
   const [logo, setLogo] = useState<ShopImage[]>(business?.brand.logo ? [business.brand.logo] : []);
   const [cover, setCover] = useState<ShopImage[]>(business?.brand.cover ? [business.brand.cover] : []);
   const [uploadingLogo, setUploadingLogo] = useState(false);
@@ -165,7 +168,13 @@ export function BusinessForm({ ownerId, business, media, magicAvailable = false,
       <div className="merchant-field">
         <label htmlFor="business-category">Business category</label>
         <select id="business-category" name="category" defaultValue={business?.category ?? ""} required
-          {...errorAttributes("category")}>
+          onChange={(event) => {
+            const value = event.target.value;
+            if (!business && isBusinessCategory(value)) {
+              setStarterCategory(value);
+              if (!colourChosen) setColour(industryStyles[value].design.colour);
+            }
+          }} {...errorAttributes("category")}>
           <option value="" disabled>Choose a category</option>
           {Object.entries(businessCategories).map(([value, label]) => (
             <option value={value} key={value}>{label}</option>
@@ -198,9 +207,10 @@ export function BusinessForm({ ownerId, business, media, magicAvailable = false,
         <label htmlFor="business-colour">Brand colour</label>
         <div className="business-colour-choice">
           <input id="business-colour" name="colour" type="color" value={colour}
-            onChange={(event) => setColour(event.target.value)} {...errorAttributes("colour")} />
+            onChange={(event) => { setColour(event.target.value); setColourChosen(true); }} {...errorAttributes("colour")} />
           <output htmlFor="business-colour"><Palette aria-hidden="true" size={16} /> {colour.toUpperCase()}</output>
         </div>
+        {!business && <p className="merchant-field-hint">Your starting design: <strong>{industryStyles[starterCategory].name}</strong>. Change the colour or customize the full look in Design Studio later.</p>}
         {fieldError("colour")}
       </div>}
 

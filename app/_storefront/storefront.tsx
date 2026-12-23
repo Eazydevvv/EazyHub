@@ -1,13 +1,14 @@
 "use client";
 
-import { Image as ImageIcon, MessageCircle, Minus, Plus, ShoppingBag, X } from "lucide-react";
+import { Image as ImageIcon, MessageCircle, Minus, Plus, Search, ShoppingBag, X } from "lucide-react";
 import { StoreContact } from "./store-contact";
 import Image from "next/image";
 import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
 import { formatNaira } from "@/lib/product";
 import { imageUrl } from "@/lib/shop-image";
-import { whatsappOrder, type OrderItem, type StorefrontImage, type StorefrontProduct, type StorefrontShop } from "@/lib/storefront";
+import { heroProductPhotos, whatsappContact, whatsappOrder, type OrderItem, type StorefrontImage, type StorefrontProduct, type StorefrontShop } from "@/lib/storefront";
 import "./storefront.css";
+import { businessCategories } from "@/lib/business";
 import { fontStacks, heroLayout } from "@/lib/shop-design";
 import "./studio-storefront.css";
 
@@ -96,7 +97,7 @@ function ProductCard({ product, selectedSize, featured, onSize, onAdd }: {
   );
 }
 
-function Bag({ open, close, items, change, remove, checkout, checkoutEnabled }: {
+function Bag({ open, close, items, change, remove, checkout, checkoutEnabled, preview }: {
   open: boolean;
   close: () => void;
   items: OrderItem[];
@@ -104,6 +105,7 @@ function Bag({ open, close, items, change, remove, checkout, checkoutEnabled }: 
   remove: (id: string, size: string) => void;
   checkout: () => void;
   checkoutEnabled: boolean;
+  preview: boolean;
 }) {
   const drawer = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -163,7 +165,7 @@ function Bag({ open, close, items, change, remove, checkout, checkoutEnabled }: 
               <button className="shop-primary" onClick={checkout} type="button">
                 <MessageCircle size={18} aria-hidden="true" /> Order on WhatsApp
               </button>
-            ) : <p>Checkout is disabled in preview.</p>}
+            ) : <p>{preview ? "Checkout is disabled in preview." : "WhatsApp ordering is unavailable for this shop."}</p>}
           </footer>
         )}
       </div>
@@ -178,6 +180,7 @@ export function Storefront({ shop, products, preview = false, catalog }: {
   const [selectedSizes, setSelectedSizes] = useState<Record<string, string>>({});
   const [cartOpen, setCartOpen] = useState(false);
   const [category, setCategory] = useState("");
+  const [search, setSearch] = useState("");
   const editorial = shop.editorial;
   const design = editorial ? undefined : shop.design;
   const studio = design?.studio;
@@ -185,10 +188,24 @@ export function Storefront({ shop, products, preview = false, catalog }: {
   const showAbout = studio?.showAbout !== false;
   const showContact = !editorial && studio?.showContact !== false;
   const hasStudio = studio && Object.keys(studio).length > 0;
+  const chosenHero = design && heroLayout(design);
+  const autoPhotos = !editorial && !catalog && !shop.cover && showHero ? heroProductPhotos(products) : [];
+  const heroCover = shop.cover ?? (chosenHero === "overlay" ? autoPhotos[0]?.asset : undefined);
+  const mosaic = !heroCover && autoPhotos.length > 0;
+  const categoryLabel = shop.category && shop.category !== "other" ? businessCategories[shop.category] : undefined;
+  const heroDescription = !editorial && showAbout && shop.description.length > 180
+    ? `${shop.description.slice(0, 177).replace(/\s+\S*$/, "").trimEnd()}…` : shop.description;
 
   const categories = [...new Set(products.map((product) => product.category))];
   const activeCategory = categories.includes(category) ? category : "";
-  const visibleProducts = products.filter((product) => !activeCategory || product.category === activeCategory);
+  const query = search.trim().toLowerCase();
+  const visibleProducts = products.filter(product => (!activeCategory || product.category === activeCategory)
+    && (!query || `${product.name} ${product.category} ${product.description}`.toLowerCase().includes(query)));
+  const chat = whatsappContact(shop);
+  const collectionTitle = shop.category === "food" ? "Our menu" :
+    shop.category === "fashion" ? "The collection" :
+    shop.category === "beauty" ? "Shop beauty" :
+    shop.category === "electronics" ? "Shop electronics" : "Shop products";
   const items: OrderItem[] = cart.flatMap((line) => {
     const product = products.find((entry) => entry.id === line.id);
     return product?.available && (product.sizes.length ? product.sizes.includes(line.size) : !line.size)
@@ -250,7 +267,7 @@ export function Storefront({ shop, products, preview = false, catalog }: {
   return (
     <div className={`shopfront ${editorial ? "shop-editorial" : ""}`} style={colour}
       data-personality={design?.personality} data-type={design?.typography} data-layout={design?.layout}
-      data-hero={design && heroLayout(design)} data-motion={design?.motion || undefined}
+      data-hero={chosenHero} data-category={shop.category} data-motion={design?.motion || undefined}
       data-studio={hasStudio || undefined} data-paper={Boolean(studio?.background) || undefined}
       data-heading={studio?.headingFont} data-body={studio?.bodyFont}
       data-button-shape={studio?.buttonShape} data-button-style={studio?.buttonStyle}
@@ -274,30 +291,42 @@ export function Storefront({ shop, products, preview = false, catalog }: {
       </header>
 
       {!catalog && !showHero && <h1 className="shop-sr-only">{shop.name}</h1>}
-      {!catalog && showHero && <section id="home" className={`shop-hero ${shop.cover ? "shop-hero-photo" : ""}`}>
-        {shop.cover && <StorePhoto asset={shop.cover} alt="" wide eager />}
+      {!catalog && showHero && <section id="home" className={`shop-hero ${heroCover ? "shop-hero-photo" : ""} ${mosaic ? "shop-hero-auto" : ""}`}
+        data-no-photo={!heroCover && !mosaic || undefined}>
+        {heroCover && <StorePhoto asset={heroCover} alt="" wide eager />}
         <div className="shop-wrap shop-hero-copy">
-          {editorial && <p className="shop-kicker">{editorial.collectionLabel}</p>}
+          {editorial ? <p className="shop-kicker">{editorial.collectionLabel}</p>
+            : categoryLabel && <p className="shop-kicker shop-industry-label">{categoryLabel}</p>}
           <h1>{editorial?.heading ?? shop.name}
             {editorial && <><br /><em>{editorial.headingAccent}</em></>}
           </h1>
-          <p>{shop.description}</p>
+          <p>{heroDescription}</p>
           <div className="shop-hero-links">
-            <a href="#shop" className="shop-hero-action">Explore collection</a>
-            {showContact && <a href="#contact" className="shop-contact-jump">Contact us</a>}
+            <a href="#shop" className="shop-hero-action">{shop.category === "food" ? "Explore menu" : "Explore collection"}</a>
+            {showContact && (chat && !preview
+              ? <a href={chat} target="_blank" rel="noopener noreferrer" className="shop-whatsapp"><MessageCircle size={18} aria-hidden="true" /> Chat on WhatsApp</a>
+              : <a href="#contact" className="shop-contact-jump">Contact us</a>)}
           </div>
         </div>
+        {mosaic && <div className="shop-auto-visual" data-count={autoPhotos.length}>
+          {autoPhotos.map(({ asset, name }, index) =>
+            <figure key={index}><StorePhoto asset={asset} alt={name} eager={index === 0} /></figure>)}
+        </div>}
       </section>}
 
       {sectionOrder.map((section) => <Fragment key={section}>
         {section === "products" ? (
           <section id="shop" className="shop-wrap shop-collection">
         <header>
-          <div>{editorial && <p className="shop-kicker">Curated for you</p>}<h2>{catalog?.title ?? "The collection"}</h2>
+          <div>{editorial && <p className="shop-kicker">Curated for you</p>}<h2>{catalog?.title ?? (editorial ? "The collection" : collectionTitle)}</h2>
             {catalog?.text && <p className="shop-product-description">{catalog.text}</p>}
           </div>
           <p>{visibleProducts.length} {visibleProducts.length === 1 ? "product" : "products"}</p>
         </header>
+        {!editorial && products.length > 6 && <label className="shop-search">
+          <Search size={19} aria-hidden="true" /><input type="search" value={search} maxLength={100}
+            onChange={event => setSearch(event.target.value)} placeholder="Search products" aria-label="Search products" />
+        </label>}
         {categories.length > 1 && (
           <div className="shop-category-filter" role="group" aria-label="Filter by category">
             <button type="button" aria-pressed={!activeCategory} onClick={() => setCategory("")}>All products</button>
@@ -313,12 +342,12 @@ export function Storefront({ shop, products, preview = false, catalog }: {
                 onAdd={() => add(product)} />
             ))}
           </div>
-        ) : <p className="shop-empty"><ShoppingBag size={23} aria-hidden="true" /> No products in the collection yet.</p>}
+        ) : <p className="shop-empty"><ShoppingBag size={23} aria-hidden="true" /> {query || activeCategory ? "No matching products. Try a different search or category." : "No products in the collection yet."}</p>}
       </section>
         ) : section === "story" && !catalog && showAbout ? (
           <section id="about" className="shop-about">
-        <p className="shop-kicker">{editorial?.aboutLabel ?? "Our story"}</p>
-        <h2>{editorial?.aboutHeading ?? shop.name}
+        {editorial && <p className="shop-kicker">{editorial.aboutLabel}</p>}
+        <h2>{editorial?.aboutHeading ?? `About ${shop.name}`}
           {editorial && <> <em>{editorial.aboutAccent}</em></>}
         </h2>
         <p>{editorial?.aboutDescription ?? shop.description}</p>
@@ -335,7 +364,7 @@ export function Storefront({ shop, products, preview = false, catalog }: {
       </footer></>}
 
       <Bag open={cartOpen} close={() => setCartOpen(false)} items={items} change={change} remove={remove}
-        checkout={checkout} checkoutEnabled={!preview} />
+        checkout={checkout} checkoutEnabled={!preview && Boolean(chat)} preview={preview} />
     </div>
   );
 }

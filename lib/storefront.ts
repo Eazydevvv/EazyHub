@@ -1,4 +1,4 @@
-import { DEFAULT_BRAND_COLOUR, isBrandColour, type Business } from "./business";
+import { DEFAULT_BRAND_COLOUR, isBrandColour, normalizeNigerianPhone, type Business, type BusinessCategory } from "./business";
 import { normalizeSocialLink, socialKeys, type PublicBusinessContact, type SocialLinks } from "./contact";
 import { formatNaira, type Product } from "./product";
 import { shopDesign, type ShopDesign } from "./shop-design";
@@ -11,6 +11,7 @@ export type StorefrontProduct = Pick<Product, "id" | "name" | "description" | "p
 
 export type StorefrontShop = {
   name: string;
+  category?: BusinessCategory;
   description: string;
   colour: string;
   whatsappNumber: string;
@@ -44,7 +45,8 @@ export function shopForStorefront(business: Business): StorefrontShop {
 
   return {
     name: business.name,
-    design: shopDesign(business.design),
+    category: business.category,
+    design: shopDesign(business.design, business.category),
     description: business.description,
     whatsappNumber: business.whatsappNumber,
     contact: { socials, location: business.contact?.location },
@@ -67,9 +69,15 @@ export function productForStorefront(product: Product): StorefrontProduct {
   };
 }
 
+export function whatsappContact(shop: StorefrontShop) {
+  const phone = normalizeNigerianPhone(shop.whatsappNumber)?.slice(1);
+  if (!phone) return null;
+  return `https://wa.me/${phone}?text=${encodeURIComponent(`Hello ${shop.name}! I have an enquiry about your products.`)}`;
+}
+
 export function whatsappOrder(shop: StorefrontShop, items: OrderItem[], shopUrl: string) {
-  const phone = shop.whatsappNumber.replace(/^\+/, "");
-  if (!items.length || !/^234\d{10}$/.test(phone)) return null;
+  const phone = normalizeNigerianPhone(shop.whatsappNumber)?.slice(1);
+  if (!items.length || !phone) return null;
   const details = items.map(({ product, size, quantity }) =>
     [
       `• ${product.name}`,
@@ -86,4 +94,20 @@ export function whatsappOrder(shop: StorefrontShop, items: OrderItem[], shopUrl:
   ].join("\n\n");
 
   return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+}
+
+
+/** Pick only the merchant's actual, available product photos, at most three.
+ * A cover uploaded by the owner always takes precedence in the storefront.
+ */
+export function heroProductPhotos(products: StorefrontProduct[]) {
+  const seen = new Set<string>();
+  return products.flatMap(product => {
+    const asset = product.images[0];
+    if (!product.available || !asset) return [];
+    const key = typeof asset === "string" ? asset : `${asset.cloud}/${asset.publicId}`;
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [{ asset, name: product.name }];
+  }).slice(0, 3);
 }

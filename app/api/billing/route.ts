@@ -7,6 +7,7 @@ import {
 } from "@/lib/paystack";
 
 import { isPaidPlan } from "@/lib/plans";
+import { isCapacityTier } from "@/lib/product-capacity";
 import {
   limitedJson,
   merchantSession,
@@ -80,13 +81,18 @@ export async function POST(request: Request) {
       });
     }
 
+    if (body.action === "initialize-capacity" && isCapacityTier(body.capacity) && session.email) {
+      return privateJson({ url: await initializePayment(session.uid, session.email, "eazy-order", body.capacity) });
+    }
+
     if (
       body.action === "initialize" &&
       isPaidPlan(body.plan) &&
       session.email
     ) {
       return privateJson({
-        url: await initializePayment(session.uid, session.email, body.plan),
+        url: await initializePayment(session.uid, session.email, body.plan, undefined,
+          typeof body.displayedAmount === "number" ? body.displayedAmount : undefined),
       });
     }
 

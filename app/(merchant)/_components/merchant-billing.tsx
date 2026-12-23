@@ -4,7 +4,8 @@ import type { User } from "firebase/auth";
 import { Check, CreditCard, Download, LockKeyhole, ReceiptText, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Business } from "@/lib/business";
-import { formatPlanPrice, isPaidPlan, planNames, type PaidPlan, type PaymentKind } from "@/lib/plans";
+import { formatPlanPrice, isPaidPlan, planNames, type PaidPlan, type PaymentKind, type ChristmasOffer } from "@/lib/plans";
+import { capacityTiers, type CapacityTier, type ProductCapacity } from "@/lib/product-capacity";
 import { Spinner } from "./brand";
 import { Workspace } from "./workspace";
 import { CustomerCare } from "@/app/_components/customer-care";
@@ -18,10 +19,11 @@ type Payment = {
   paid: number;
   mode?: "test" | "live";
   kind?: PaymentKind;
+  capacity?: CapacityTier;
 };
 
 type Billing = ActivationStatus & {
-  launch?: { remaining: number; available: number; limit: number } | null;
+  launch?: ChristmasOffer | null;
   expired: boolean;
   paidThrough?: number;
   prices: Record<PaidPlan, number>;
@@ -31,6 +33,8 @@ type Billing = ActivationStatus & {
   mode: "test" | "live";
   plan: Business["plan"];
   payments: Payment[];
+  capacity: ProductCapacity;
+  capacityPrices: Record<CapacityTier, number>;
 };
 
 const date = (value: number) =>
@@ -41,11 +45,12 @@ const date = (value: number) =>
 
 function receipt(name: string, payment: Payment) {
   const content = [
-    "EazyHub subscription receipt",
+    payment.capacity ? "EazyHub product capacity receipt" : "EazyHub subscription receipt",
     name,
     `Reference: ${payment.reference}`,
     `Confirmed: ${date(payment.paid)}`,
-    `Subscription: ${date(payment.start)} to ${date(payment.end)}`,
+    `${payment.capacity ? "Product allowance" : "Subscription"}: ${date(payment.start)} to ${date(payment.end)}`,
+    payment.capacity ? `Capacity: ${payment.capacity} products` : "",
     payment.kind === "setup" ? "Payment type: Website setup" : payment.kind === "renewal" ? "Payment type: Annual renewal" : "",
     payment.amountKobo === undefined ? "Payment confirmed manually" : `Amount: ${formatPlanPrice(payment.amountKobo)}`,
     payment.mode === "test" ? "Paystack test transaction" : "",
@@ -106,7 +111,7 @@ function BillingPanel({ user, business }: { user: User; business: Business }) {
     return () => controller.abort();
   }, [user, refresh]);
 
-  async function checkout(plan: PaidPlan) {
+  async function checkout(plan: PaidPlan, capacity?: CapacityTier) {
     setBusy(true);
     setMessage("");
     try {
@@ -116,7 +121,7 @@ function BillingPanel({ user, business }: { user: User; business: Business }) {
           Authorization: `Bearer ${await user.getIdToken()}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ action: "initialize", plan }),
+        body: JSON.stringify(capacity ? { action: "initialize-capacity", capacity } : { action: "initialize", plan, displayedAmount: data?.prices[plan] }),
       });
       const result = await response.json();
       if (!response.ok) {
@@ -160,7 +165,9 @@ function BillingPanel({ user, business }: { user: User; business: Business }) {
 
             {plan && (
               <>
+                {data.launch?.active && !isRenewal && <p className="merchant-notice">🎄 Christmas offer · Save {formatPlanPrice(data.launch.regularPrice - data.launch.price)} on setup.</p>}
                 <p className="plan-price">
+                  {data.launch?.active && !isRenewal && <del style={{ fontSize: ".75em", marginInlineEnd: ".5rem", opacity: .7 }}>{formatPlanPrice(data.launch.regularPrice)}</del>}
                   {formatPlanPrice(data.prices[plan])}{" "}
                   <small>{isRenewal ? "/ renewal year" : "setup"}</small>
                 </p>
@@ -170,7 +177,7 @@ function BillingPanel({ user, business }: { user: User; business: Business }) {
                     : "One-time website setup, including your first 12 months of hosting."}
                 </p>
                 <dl>
-                  <div><dt>First-year setup</dt><dd>{formatPlanPrice(data.setupPrices[plan])}</dd></div>
+                  <div><dt>Current setup price</dt><dd>{formatPlanPrice(data.setupPrices[plan])}</dd></div>
                   <div><dt>Annual hosting renewal</dt><dd>{formatPlanPrice(data.renewalPrices[plan])}</dd></div>
                 </dl>
                 <p className="merchant-field-hint">
@@ -190,10 +197,8 @@ function BillingPanel({ user, business }: { user: User; business: Business }) {
             {plan === "eazy-order" && (
               <CustomerCare context="requesting a personal domain for my Eazy Order website" shop={shop} label="Request my own domain" />
             )}
-            {data.launch && data.launch.available === 0 && !data.held ? (
-              <p className="merchant-notice">{data.launch.remaining === 0
-                ? "The Eazy Order launch offer has closed."
-                : "The remaining spots are in checkout. Refresh Billing in a few minutes."}</p>
+            {data.launch?.active && data.launch.available === 0 && !data.held ? (
+              <p className="merchant-notice">The remaining Christmas spots are in checkout. Refresh Billing in a few minutes.</p>
             ) : data.ready && plan && !data.held ? (
               <div className="merchant-action-row">
                 <button type="button" disabled={busy} className="merchant-button" onClick={() => void checkout(plan)}>
@@ -234,6 +239,23 @@ function BillingPanel({ user, business }: { user: User; business: Business }) {
         </div>
       )}
 
+      {data?.plan === "eazy-order" && <section id="product-capacity" className="merchant-settings-panel">
+        <h2>Product capacity</h2>
+        <p className="merchant-description">Your plan includes 10 products. Your current allowance is <strong>{data.capacity.limit} products</strong>.
+          {data.capacity.expiresAt && <> Your upgrade expires on {date(data.capacity.expiresAt)}.</>}</p>
+        <p className="merchant-field-hint">Optional annual add-ons, separate from hosting. A higher tier starts a new 12-month term at its full price; renewing the same tier extends it for another year. No automatic charges. Expired extra products stay saved but hidden.</p>
+        <div className="billing-grid">
+          {capacityTiers.map(tier => <div className="merchant-settings-panel billing-card" key={tier}>
+            <h3>{tier} products</h3>
+            <p className="plan-price">{formatPlanPrice(data.capacityPrices[tier])} <small>/ year</small></p>
+            <button type="button" className="merchant-button" disabled={busy || !data.active || !data.ready || data.held || tier < data.capacity.limit}
+              onClick={() => void checkout("eazy-order", tier)}>
+              {tier < data.capacity.limit ? "Higher tier active" : tier === data.capacity.limit ? "Renew capacity" : "Upgrade capacity"}
+            </button>
+          </div>)}
+        </div>
+        {!data.active && <p className="merchant-field-hint">Activate or renew your website before buying extra product slots.</p>}
+      </section>}
       <section className="merchant-settings-panel">
         <h2 className="merchant-inline-icon"><ReceiptText size={20} aria-hidden="true" /> Payment history</h2>
         {data && (data.payments.length ? (
@@ -242,6 +264,7 @@ function BillingPanel({ user, business }: { user: User; business: Business }) {
               <li key={payment.reference}>
                 <span>
                   {date(payment.paid)} · {payment.amountKobo === undefined ? "Manual payment" : formatPlanPrice(payment.amountKobo)}
+                  {payment.capacity && ` · ${payment.capacity} product slots`}
                   {payment.kind === "setup" && " · Setup"}
                   {payment.kind === "renewal" && " · Renewal"}
                   {payment.mode === "test" && " · Test"}

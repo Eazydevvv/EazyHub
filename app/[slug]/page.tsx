@@ -1,3 +1,4 @@
+import { LoadingView } from "@/app/_components/loading-view";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -22,7 +23,7 @@ async function PublishedShop({ params }: { params: Promise<{ slug: string }> }) 
 
 export default function ShopPage({ params }: { params: Promise<{ slug: string }> }) {
   return (
-    <Suspense fallback={<main className="mx-auto p-8" role="status">Loading shop…</main>}>
+    <Suspense fallback={<LoadingView shop message="Loading shop…" />}>
       <PublishedShop params={params} />
     </Suspense>
   );

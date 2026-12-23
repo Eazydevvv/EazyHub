@@ -1,6 +1,6 @@
 "use client";
 
-import { LoaderCircle, RotateCw } from "lucide-react";
+import { RotateCw } from "lucide-react";
 import Link from "next/link";
 
 export function Brand({ href = "/" }: { href?: "/" | "/dashboard" }) {
@@ -12,7 +12,7 @@ export function Brand({ href = "/" }: { href?: "/" | "/dashboard" }) {
 }
 
 export function Spinner() {
-  return <LoaderCircle className="merchant-spinner" aria-hidden="true" />;
+  return <span className="hub-dots" aria-hidden="true"><i /><i /><i /></span>;
 }
 
 export function LoadingCards({ label }: { label: string }) {

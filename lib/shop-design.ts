@@ -114,8 +114,16 @@ export function validShopDesign(value: unknown): value is ShopDesign {
   return validBaseDesign(value) && (value.studio === undefined || validStudio(value.studio));
 }
 
-export function shopDesign(value: unknown): ShopDesign {
-  if (!validBaseDesign(value)) return { ...defaults };
+export function shopDesign(value: unknown, category?: BusinessCategory): ShopDesign {
+  if (!validBaseDesign(value)) {
+    if (category && Object.hasOwn(industryStyles, category)) {
+      const starter = industryStyles[category].design;
+      return { personality: starter.personality, typography: starter.typography, layout: starter.layout,
+        hero: starter.hero, coverFit: starter.coverFit, focusX: starter.focusX, focusY: starter.focusY,
+        motion: starter.motion, studio: { ...starter.studio } };
+    }
+    return { ...defaults };
+  }
   return {
     personality: value.personality, typography: value.typography, layout: value.layout,
     ...(value.hero === undefined ? {} : { hero: value.hero }),

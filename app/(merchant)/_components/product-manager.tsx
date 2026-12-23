@@ -4,7 +4,10 @@ import type { User } from "firebase/auth";
 import { Image as ImageIcon, Package, Pencil, Plus, Save, Search, Trash2 } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { PRODUCT_LIMIT, SIZE_LIMIT, formatNaira, parseNaira, type Product, type ProductInput } from "@/lib/product";
+import Link from "next/link";
+import { withinProductCapacity } from "@/lib/product-capacity";
+import { useProductCapacity } from "./use-product-capacity";
+import { SIZE_LIMIT, formatNaira, parseNaira, type Product, type ProductInput } from "@/lib/product";
 import { addProduct, productErrorMessage, removeProduct, updateProduct } from "@/lib/product-store";
 import { PRODUCT_IMAGE_LIMIT, imageUrl, type ShopImage } from "@/lib/shop-image";
 import { LoadingCards, RetryNotice, Spinner } from "./brand";
@@ -162,6 +165,7 @@ function ConfirmDelete({ user, product, onClose }: { user: User; product: Produc
 
 function ProductManager({ user, uploadsEnabled, magicAvailable }: { user: User; uploadsEnabled: boolean; magicAvailable: boolean }) {
   const catalog = useProducts(user.uid);
+  const capacity = useProductCapacity(user.uid);
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<Product | null | undefined>();
   const [deleting, setDeleting] = useState<Product>();
@@ -169,14 +173,16 @@ function ProductManager({ user, uploadsEnabled, magicAvailable }: { user: User; 
   const query = search.trim().toLowerCase();
   const results = products.filter((product) =>
     `${product.name} ${product.category} ${product.description}`.toLowerCase().includes(query));
-  const atLimit = products.length >= PRODUCT_LIMIT;
+  const publishedCount = products.filter(product => withinProductCapacity(product.id, capacity.limit)).length;
+  const atLimit = publishedCount >= capacity.limit;
+  const hiddenCount = products.length - publishedCount;
 
   return (
     <main className="merchant-dashboard">
       <header className="merchant-dashboard-intro merchant-page-heading">
         <div>
           <h1>Products</h1>
-          {catalog.status === "ready" && <p className="merchant-description">{products.length} of {PRODUCT_LIMIT} products</p>}
+          {catalog.status === "ready" && <p className="merchant-description">{publishedCount} of {capacity.limit} product slots</p>}
         </div>
         <button className="merchant-button" type="button" disabled={catalog.status !== "ready" || atLimit}
           onClick={() => setEditing(null)}>
@@ -190,7 +196,8 @@ function ProductManager({ user, uploadsEnabled, magicAvailable }: { user: User; 
       )}
       {catalog.status === "ready" && (
         <>
-          {atLimit && <p className="merchant-notice">You’ve reached the Eazy Order limit. Delete a product to make room.</p>}
+          {atLimit && <p className="merchant-notice">You’ve reached your product limit. <Link href="/dashboard/billing">Upgrade your product capacity</Link> or delete a product.</p>}
+          {hiddenCount > 0 && <p className="merchant-notice">{hiddenCount} saved products are outside your current allowance and are hidden from your public shop. Renew or upgrade in <Link href="/dashboard/billing">Billing</Link> to restore them.</p>}
           {products.length > 0 && (
             <div className="merchant-field merchant-product-search">
               <label htmlFor="product-search">Search products</label>
@@ -219,7 +226,7 @@ function ProductManager({ user, uploadsEnabled, magicAvailable }: { user: User; 
                   <div className="merchant-product-card-body">
                     <p className="merchant-field-hint">{product.category}</p>
                     <h2>{product.name}</h2>
-                    <p>{formatNaira(product.priceKobo)} · {product.available ? "Available" : "Sold out"}</p>
+                    <p>{formatNaira(product.priceKobo)} · {!withinProductCapacity(product.id, capacity.limit) ? "Hidden · outside allowance" : product.available ? "Available" : "Sold out"}</p>
                     <div className="merchant-dialog-actions">
                       <button type="button" className="merchant-logout" onClick={() => setEditing(product)}
                         aria-label={`Edit ${product.name}`}><Pencil size={16} aria-hidden="true" /> Edit</button>

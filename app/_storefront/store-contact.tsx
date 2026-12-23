@@ -1,6 +1,7 @@
 import { AtSign, Camera, CirclePlay, Ghost, Globe2, MapPin, MessageCircle, Music2, UsersRound } from "lucide-react";
 import { hasBusinessLocation, socialKeys, socialPlatforms } from "@/lib/contact";
-import type { StorefrontShop } from "@/lib/storefront";
+import { whatsappContact, type StorefrontShop } from "@/lib/storefront";
+import { normalizeSocialLink } from "@/lib/contact";
 
 const icons = {
   instagram: Camera,
@@ -14,10 +15,10 @@ const icons = {
 
 export function StoreContact({ shop, preview }: { shop: StorefrontShop; preview: boolean }) {
   const location = shop.contact?.location;
-  const phone = shop.whatsappNumber.replace(/^\+/, "");
-  const phoneIsValid = /^234\d{10}$/.test(phone);
+  const whatsapp = whatsappContact(shop);
   const links = socialKeys.flatMap((platform) => {
-    const href = shop.contact?.socials[platform];
+    const raw = shop.contact?.socials?.[platform];
+    const href = typeof raw === "string" ? normalizeSocialLink(platform, raw) : null;
     return href ? [{ platform, href }] : [];
   });
 
@@ -25,11 +26,11 @@ export function StoreContact({ shop, preview }: { shop: StorefrontShop; preview:
     <section id="contact" className="shop-wrap shop-contact" aria-labelledby="shop-contact-title">
       <h2 id="shop-contact-title">Contact us</h2>
       <div className="shop-contact-details">
-        {phoneIsValid && (preview ? (
-          <p className="shop-contact-row"><MessageCircle size={19} aria-hidden="true" /> WhatsApp · +{phone}</p>
+        {whatsapp && (preview ? (
+          <span className="shop-whatsapp" aria-disabled="true"><MessageCircle size={19} aria-hidden="true" /> Chat on WhatsApp <small>(preview)</small></span>
         ) : (
-          <a className="shop-contact-row" href={`https://wa.me/${phone}`} target="_blank" rel="noopener noreferrer">
-            <MessageCircle size={19} aria-hidden="true" /> WhatsApp · +{phone}
+          <a className="shop-whatsapp" href={whatsapp} target="_blank" rel="noopener noreferrer">
+            <MessageCircle size={19} aria-hidden="true" /> Chat on WhatsApp
           </a>
         ))}
         {location && hasBusinessLocation(location) && (
@@ -44,9 +45,8 @@ export function StoreContact({ shop, preview }: { shop: StorefrontShop; preview:
               const Icon = icons[platform];
               return (
                 <li key={platform}>
-                  <a href={href} target="_blank" rel="noopener noreferrer">
-                    <Icon size={18} aria-hidden="true" /> {socialPlatforms[platform]}
-                  </a>
+                  {preview ? <span className="shop-social-preview" aria-disabled="true"><Icon size={18} aria-hidden="true" /> {socialPlatforms[platform]}</span>
+                    : <a href={href} target="_blank" rel="noopener noreferrer"><Icon size={18} aria-hidden="true" /> {socialPlatforms[platform]}</a>}
                 </li>
               );
             })}

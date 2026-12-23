@@ -1,3 +1,4 @@
+import { LoadingView } from "@/app/_components/loading-view";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { FounderPreview } from "./founder-preview";
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function PreviewPage() {
   return (
-    <Suspense fallback={<main className="merchant-gate" role="status">Loading founder preview…</main>}>
+    <Suspense fallback={<LoadingView message="Opening preview…" />}>
       <FounderPreview />
     </Suspense>
   );

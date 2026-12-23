@@ -1,43 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
 import { cloudinaryConfig } from "@/lib/cloudinary-config";
-import { firebaseConfig } from "@/lib/firebase-config";
+import { merchantSession } from "@/lib/server-request";
+import { reserveImageUpload } from "@/lib/request-limits";
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, type ShopImage } from "@/lib/shop-image";
 
 function reject(message: string, status: number) {
   return Response.json({ message }, { status });
-}
-
-async function verifyMerchant(token: string) {
-  const { apiKey, projectId } = firebaseConfig;
-  if (!apiKey || !projectId) return { status: 503 } as const;
-
-  const identity = await fetch(
-    `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ idToken: token }),
-      cache: "no-store",
-      signal: AbortSignal.timeout(8000),
-    },
-  );
-  if (!identity.ok) return { status: identity.status >= 500 ? 503 : 401 } as const;
-
-  const account: { users?: { localId?: string; disabled?: boolean }[] } = await identity.json();
-  const user = account.users?.[0];
-  if (!user?.localId || user.disabled || !/^[a-zA-Z0-9_-]{1,128}$/.test(user.localId)) {
-    return { status: 401 } as const;
-  }
-
-  const business = await fetch(
-    `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/businesses/${encodeURIComponent(user.localId)}`,
-    { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: AbortSignal.timeout(8000) },
-  );
-  if (!business.ok) return { status: business.status >= 500 ? 503 : 403 } as const;
-  const record: { fields?: { ownerId?: { stringValue?: string } } } = await business.json();
-  return record.fields?.ownerId?.stringValue === user.localId
-    ? { status: 200, uid: user.localId } as const
-    : { status: 403 } as const;
 }
 
 async function readImage(request: Request) {
@@ -97,10 +65,8 @@ export async function POST(request: Request) {
   }
 
   try {
-    const merchant = await verifyMerchant(token);
-    if (merchant.status === 401) return reject("Log in again to upload an image.", 401);
-    if (merchant.status === 403) return reject("Set up your business before uploading images.", 403);
-    if (merchant.status === 503) return reject("EazyHub couldn’t verify your account. Try again.", 503);
+    const merchant = await merchantSession(request);
+    if (!merchant) return reject("Log in again to upload an image.", 401);
 
     const config = cloudinaryConfig();
     if (!config) {
@@ -111,6 +77,10 @@ export async function POST(request: Request) {
     const bytes = await readImage(request);
     if (!bytes) return reject("Choose an image no larger than 3 MB.", 413);
     if (!matchesImage(bytes, type)) return reject("The file content doesn’t match its image type.", 415);
+
+    const reservation = await reserveImageUpload(merchant.uid);
+    if (reservation === "forbidden") return reject("Set up your business or contact Customer Care before uploading images.", 403);
+    if (reservation === "limited") return reject("Image upload limit reached. Wait and try again later.", 429);
 
     const image: ShopImage = {
       publicId: `eazyhub/${merchant.uid}/${kind}/${randomUUID().replaceAll("-", "")}`,

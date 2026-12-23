@@ -1,5 +1,5 @@
 import "server-only";
-import { EAZY_ORDER_LAUNCH_LIMIT as limit } from "./plans";
+import { christmasOffer, EAZY_ORDER_LAUNCH_LIMIT as limit } from "./plans";
 
 type Hold = { uid: string; reference: string; until: number };
 type Ledger = { paid: string[]; holds: Hold[] };
@@ -21,6 +21,11 @@ export function ledger(value: unknown, now = Date.now()): Ledger {
 export function availability(state: Ledger) {
   return { limit, remaining: limit - state.paid.length,
     available: Math.max(0, limit - state.paid.length - state.holds.length) };
+}
+
+export function holidayQuote(state: Ledger) {
+  const { remaining, available } = availability(state);
+  return christmasOffer(remaining, available);
 }
 
 export function reserve(state: Ledger, uid: string, reference: string, now = Date.now()) {

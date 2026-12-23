@@ -33,7 +33,9 @@ console.log('PASS: no local admin key or .env.local in Next production file trac
 const origin='http://127.0.0.1:44773';
 const edgePort='http://127.0.0.1:44774';
 const server=spawn(process.execPath,['node_modules/next/dist/bin/next','start','-H','127.0.0.1','-p','44773'],{windowsHide:true,stdio:'ignore'});
-const browser=spawn('C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',[
+const browserPath = process.env.EAZY_BROWSER_PATH || (process.platform === 'win32' ? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe' : '/usr/bin/chromium');
+const browser=spawn(browserPath,[
+ ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
  '--headless=new','--disable-gpu','--no-first-run','--remote-debugging-port=44774',
  '--user-data-dir='+fs.mkdtempSync(path.join(os.tmpdir(),'eazyhub-design-')), 'about:blank',
 ],{windowsHide:true,stdio:'ignore'});
@@ -72,7 +74,7 @@ async function main(){
  const care = await run('document.querySelector(".landing-support")?.href');
  assert.equal(new URL(care).pathname, "/2348073042250");
  assert.match(new URL(care).searchParams.get("text"), /getting started/);
- await text('Eazy Plus');
+ await text('Eazy Custom');
  await open('/pricing/custom');
  await text('Project details');
  assert.equal(await run('document.documentElement.scrollWidth <= 360'),true);
@@ -131,6 +133,14 @@ async function main(){
  assert.equal((await fetch(origin+'/api/website')).status,401);
  assert.equal((await fetch(origin+'/api/billing')).status,401);
  assert.equal((await fetch(origin+'/api/admin/website')).status,401);
+ assert.equal((await fetch(origin+'/api/images?kind=product',{method:'POST'})).status,401);
+ assert.equal((await fetch(origin+'/api/billing/webhook',{method:'POST',body:'{}'})).status,401);
+ const callback = await fetch(origin+'/api/billing/callback?reference=eazy-'+ 'a'.repeat(32), {redirect:'manual'});
+ assert.equal(callback.status,303);
+ assert.match(callback.headers.get('location'), /^\/dashboard\/billing\?reference=/);
+ const headers = (await fetch(origin+'/')).headers;
+ assert.equal(headers.get('x-content-type-options'),'nosniff');
+ assert.equal(headers.get('x-frame-options'),'DENY');
  console.log('PASS mobile landing/account forms, Customer Care handoffs, inquiry review, hero layouts at 360/768/1280px, reduced motion, demo checkout and compatible navigation.');
 }
 main().then(()=>{clearTimeout(watchdog);socket?.close();browser.kill();server.kill();process.exit(0);},

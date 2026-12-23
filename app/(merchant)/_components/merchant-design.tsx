@@ -11,6 +11,8 @@ import { fontStacks, heroLayout, heroLayouts, industryStyles, personalities, per
 import { productForStorefront, shopForStorefront } from "@/lib/storefront";
 import { Spinner } from "./brand";
 import { useProducts } from "./use-products";
+import { useProductCapacity } from "./use-product-capacity";
+import { withinProductCapacity } from "@/lib/product-capacity";
 import "./studio-editor.css";
 
 const panels = [
@@ -52,7 +54,7 @@ function designSignature(draft: DesignSettings) {
 }
 
 function initialDesign(business: Business): DesignSettings {
-  return { ...shopDesign(business.design), colour: isBrandColour(business.brand.colour) ? business.brand.colour : "#235640" };
+  return { ...shopDesign(business.design, business.category), colour: isBrandColour(business.brand.colour) ? business.brand.colour : "#235640" };
 }
 
 // Retain the old props so existing routes still compile. Manual design replaces AI suggestions.
@@ -65,6 +67,7 @@ export function DesignEditor({ business, user }: { business: Business; user: Use
   const mobileToolbar = useRef<HTMLDivElement>(null);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const catalog = useProducts(user.uid);
+  const capacity = useProductCapacity(user.uid);
   const studio = draft.studio ?? {};
   const dirty = designSignature(saved) !== designSignature(draft);
   const saving = saveStatus === "saving";
@@ -263,7 +266,7 @@ export function DesignEditor({ business, user }: { business: Business; user: Use
           {catalog.status === "loading" ? <p className="merchant-inline-icon" role="status"><Spinner /> Loading products…</p>
             : catalog.status === "error" ? <p className="merchant-notice" role="alert">Could not load products for the preview.</p>
               : <Storefront shop={{ ...shopForStorefront(business), colour: draft.colour, design: shopDesign(draft) }}
-                products={catalog.products.map(productForStorefront)} preview />}
+                products={catalog.products.filter(product => withinProductCapacity(product.id, capacity.limit)).map(productForStorefront)} preview />}
         </div>
       </section>
     </div>

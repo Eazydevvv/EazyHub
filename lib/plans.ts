@@ -5,6 +5,26 @@ export type PaymentKind = "setup" | "renewal";
 // Public sales options. Eazy Plus remains supported for existing merchants.
 export const publicPlans = ["eazy-order", "eazy-custom"] as const;
 export const EAZY_ORDER_LAUNCH_LIMIT = 100;
+// Only confirmed launch purchases consume the 100 discounted places.
+export const CHRISTMAS_OFFER_PRICE = 1_000_000;
+export const ORDER_REGULAR_PRICE = 1_500_000;
+
+
+export type ChristmasOffer = {
+  active: boolean;
+  price: number;
+  regularPrice: number;
+  limit: number;
+  remaining: number;
+  available: number;
+};
+
+export function christmasOffer(remaining: number, available: number): ChristmasOffer {
+  const active = remaining > 0;
+  return { active, price: active ? CHRISTMAS_OFFER_PRICE : ORDER_REGULAR_PRICE,
+    regularPrice: ORDER_REGULAR_PRICE,
+    limit: EAZY_ORDER_LAUNCH_LIMIT, remaining, available };
+}
 // A starting quotation, not a self-service Paystack price.
 export const EAZY_CUSTOM_STARTING_PRICE_KOBO = 3_500_000;
 
@@ -22,7 +42,7 @@ export function isPaidPlan(value: unknown): value is PaidPlan {
 // First payment includes setup and one year of hosting.
 // Retain the existing Eazy Plus setup-price configuration.
 export function planPrice(plan: PaidPlan): number {
-  if (plan === "eazy-order") return 1_000_000;
+  if (plan === "eazy-order") return ORDER_REGULAR_PRICE;
   const configured = Number(process.env.EAZY_PLUS_PRICE_KOBO);
   return Number.isSafeInteger(configured) && configured > 0 ? configured : 3_500_000;
 }

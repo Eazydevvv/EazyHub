@@ -27,7 +27,7 @@ const originalFetch = globalThis.fetch;
 Object.assign(process.env, {
   NEXT_PUBLIC_FIREBASE_PROJECT_ID: project, PAYSTACK_TEST_PROJECT_ID: project,
   PAYSTACK_TEST_SECRET_KEY: testSecret, PAYSTACK_MODE: "test",
-  EAZYHUB_APP_ORIGIN: "http://localhost:4000", OPENAI_API_KEY: "test-fixture",
+  EAZYHUB_APP_ORIGIN: "http://localhost:4000", EAZY_MAGIC_ENABLED: "true", OPENAI_API_KEY: "test-fixture",
   OPENAI_MODEL: "test-model", EAZY_CUSTOM_AI_DAILY_USD_MICROS: "15",
   OPENAI_INPUT_USD_MICROS_PER_MILLION: "1000", OPENAI_OUTPUT_USD_MICROS_PER_MILLION: "1000",
   EAZY_CUSTOM_AI_RATE_SECRET: `fixture-salt-for-isolated-tests-only-${uid}`,
@@ -47,7 +47,8 @@ function fakeFetch(url, init) {
   assert.equal(init.headers.Authorization, `Bearer ${testSecret}`);
   if (link.pathname.endsWith("/initialize")) {
     const data = JSON.parse(init.body);
-    assert.equal(data.amount, data.metadata.plan === "eazy-plus" ? 3_500_000 : 1_000_000);
+    if (data.metadata.capacity) assert.equal(data.amount, { 20: 200_000, 50: 500_000, 100: 1_000_000 }[data.metadata.capacity]);
+    else assert.ok((data.metadata.plan === "eazy-plus" ? [3_500_000, 1_200_000] : [1_000_000, 1_500_000, 600_000]).includes(data.amount));
     assert.equal(data.currency, "NGN");
     const id = ++providerId;
     drafts.set(data.reference, { id, status: "success", reference: data.reference, amount: data.amount,
@@ -156,6 +157,13 @@ try {
   assert.equal(await publicStore.findPublishedShop(slug), null);
   const { paystackConfiguration } = load("lib/paystack-config.ts");
   assert.deepEqual(paystackConfiguration().issues, []);
+  Object.assign(process.env, { PAYSTACK_MODE: "live", PAYSTACK_SECRET_KEY: "sk_live_fixture", PAYSTACK_LIVE_PROJECT_ID: project });
+  assert.ok(paystackConfiguration().issues.includes("test-live-project-overlap"));
+  delete process.env.PAYSTACK_LIVE_PROJECT_ID;
+  assert.ok(paystackConfiguration().issues.includes("missing-live-project"));
+  Object.assign(process.env, { PAYSTACK_MODE: "test" });
+  delete process.env.PAYSTACK_SECRET_KEY;
+
   delete process.env.PAYSTACK_TEST_PROJECT_ID;
   delete process.env.EAZYHUB_APP_ORIGIN;
   assert.deepEqual(paystackConfiguration().issues, ["missing-test-project", "missing-origin"]);
@@ -222,6 +230,124 @@ try {
     await orderShop.update({ status: "live" });
   }
   console.log("PASS Paystack configuration, activation, tampering, signatures, duplicate deliveries, renewal and moderation holds");
+  const { CHRISTMAS_OFFER_PRICE, ORDER_REGULAR_PRICE } = load("lib/plans.ts");
+  assert.equal(drafts.get(orderReference).amount, CHRISTMAS_OFFER_PRICE);
+  const launch = load("lib/launch-offer.ts");
+  const offerRef = db.doc(launch.offerPath("test"));
+  const oldOffer = await offerRef.get();
+  assert.deepEqual(oldOffer.get("paid"), [other]);
+  assert.equal(launch.offerPath("live") === launch.offerPath("test"), false);
+  const almost = { paid: Array.from({ length: 99 }, (_, i) => `fixture-claimed-${i}`), holds: [] };
+  await offerRef.set(almost);
+  const contenders = [uid + "-one", uid + "-two"];
+  for (const owner of contenders) await db.doc(`businesses/${owner}`).set(business(owner, owner, "eazy-order"));
+  const race = await Promise.all(contenders.map(owner => routes.POST(request("/api/billing",
+    {action:"initialize",plan:"eazy-order",displayedAmount: CHRISTMAS_OFFER_PRICE},owner))));
+  assert.deepEqual(race.map(r => r.status).sort(),[200,409]);
+  const winner = race.findIndex(r => r.status === 200);
+  const finalRef = new URL((await race[winner].json()).url).pathname.slice(1);
+  const pending = (await offerRef.get()).data();
+  assert.equal(pending.paid.length,99);
+  assert.equal(pending.holds.length,1);
+  assert.equal(launch.holidayQuote(launch.ledger(pending)).available,0);
+  assert.equal(launch.holidayQuote(launch.ledger(pending, pending.holds[0].until+1)).available,1);
+  const verifyLast = () => routes.POST(request("/api/billing",{action:"verify",reference:finalRef},contenders[winner]));
+  assert.equal((await (await verifyLast()).json()).status,"paid");
+  assert.equal((await (await verifyLast()).json()).status,"paid");
+  const maxed = (await offerRef.get()).data();
+  assert.equal(maxed.paid.length,100);
+  assert.equal(maxed.holds.length,0);
+  console.log("PASS simultaneous final spot, expired reservation, repeat verification and isolated mode paths");
+  const after = `${uid}-regular`;
+  await db.doc(`businesses/${after}`).set(business(after, `${slug}-regular`, "eazy-order"));
+  const offerRoute = load("app/api/launch-spots/route.ts");
+  const closed = await (await offerRoute.GET()).json();
+  assert.equal(closed.active, false);
+  assert.equal(closed.price, ORDER_REGULAR_PRICE);
+  const regularBilling = await (await routes.GET(request("/api/billing", undefined, after))).json();
+  assert.equal(regularBilling.prices["eazy-order"], ORDER_REGULAR_PRICE);
+  assert.equal((await routes.POST(request("/api/billing", { action: "initialize", plan: "eazy-order", displayedAmount: CHRISTMAS_OFFER_PRICE }, after))).status, 409);
+  const startRegular = () => routes.POST(request("/api/billing", { action: "initialize", plan: "eazy-order", displayedAmount: ORDER_REGULAR_PRICE }, after));
+  const regular = await startRegular();
+  assert.equal(regular.status, 200);
+  const regularReference = new URL((await regular.json()).url).pathname.slice(1);
+  assert.equal(drafts.get(regularReference).amount, ORDER_REGULAR_PRICE);
+  await db.doc(`billingLimits/${after}`).delete(); // simulate abandoned checkout beyond the hold
+  const secondRegular = await startRegular();
+  assert.equal(secondRegular.status, 200);
+  const secondReference = new URL((await secondRegular.json()).url).pathname.slice(1);
+  const verifyRegular = ref => routes.POST(request("/api/billing", { action: "verify", reference: ref }, after));
+  assert.equal((await (await verifyRegular(regularReference)).json()).status, "paid");
+  assert.equal((await (await verifyRegular(secondReference)).json()).status, "review");
+  assert.equal((await db.doc(`businessSubscriptions/${after}`).collection("payments").get()).size, 1);
+  assert.deepEqual((await offerRef.get()).data(), maxed);
+  const regularAfter = await (await routes.GET(request("/api/billing", undefined, after))).json();
+  assert.equal(regularAfter.prices["eazy-order"], 600_000);
+  if (oldOffer.exists) await offerRef.set(oldOffer.data()); else await offerRef.delete();
+  console.log("PASS Christmas sold-out rollover, stale-price rejection, regular setup, renewal price and late duplicate review");
+  // Annual product entitlements are independent from subscription and launch capacity.
+  const orderWeb = browser(other);
+  const capRef = db.doc(`productCapacity/${other}`);
+  const orderProduct = (id) => client.doc(orderWeb, `businesses/${other}/products/${id}`);
+  await assert.rejects(client.setDoc(client.doc(orderWeb, `productCapacity/${other}`),
+    { limit: 100, expiresAt: client.Timestamp.fromMillis(Date.now() + 1e9) }), { code: "permission-denied" });
+  await assert.rejects(client.getDocFromServer(client.doc(web, `productCapacity/${other}`)), { code: "permission-denied" });
+  await assert.rejects(client.setDoc(orderProduct("slot-11"), product), { code: "permission-denied" });
+  await db.doc(`billingLimits/${other}`).delete();
+  assert.equal((await routes.POST(request("/api/billing", { action: "initialize-capacity", capacity: 999 }, other))).status, 400);
+  assert.equal((await routes.POST(request("/api/billing", { action: "initialize-capacity", capacity: 20 }, uid))).status, 403);
+  const orderSub = db.doc(`businessSubscriptions/${other}`);
+  const previousEnd = (await orderSub.get()).get("payment.expiresAt").toMillis();
+  const countBefore = (await orderSub.collection("payments").get()).size;
+  const startCapacity = () => routes.POST(request("/api/billing", { action: "initialize-capacity", capacity: 20, amount: 1 }, other));
+  const attemptsCapacity = await Promise.all([startCapacity(), startCapacity()]);
+  assert.equal(attemptsCapacity.filter(r => r.status === 200).length, 1);
+  const capCheckout = attemptsCapacity.find(r => r.status === 200);
+  const capReference = new URL((await capCheckout.json()).url).pathname.slice(1);
+  assert.equal(drafts.get(capReference).amount, 200_000);
+  assert.equal((await capRef.get()).exists, false);
+  assert.equal((await routes.POST(request("/api/billing", { action: "verify", reference: capReference }, uid))).status, 404);
+  tampered = true;
+  assert.equal((await routes.POST(request("/api/billing", { action: "verify", reference: capReference }, other))).status, 409);
+  assert.equal((await capRef.get()).exists, false);
+  tampered = false;
+  const verifyCap = () => routes.POST(request("/api/billing", { action: "verify", reference: capReference }, other));
+  assert.deepEqual((await Promise.all([verifyCap(), verifyCap()])).map(r => r.status), [200, 200]);
+  assert.equal((await capRef.get()).get("limit"), 20);
+  assert.equal((await capRef.collection("payments").get()).size, 1);
+  assert.equal((await orderSub.get()).get("payment.expiresAt").toMillis(), previousEnd);
+  assert.equal((await orderSub.collection("payments").get()).size, countBefore);
+  await client.setDoc(orderProduct("slot-11"), product);
+  await client.setDoc(orderProduct("slot-20"), product);
+  for (const invalid of ["slot-21", "slot-020", "slot-100", "other-id"]) {
+    await assert.rejects(client.setDoc(orderProduct(invalid), product), { code: "permission-denied" });
+  }
+  assert.equal((await publicStore.findPublishedShop(`${slug}-other`)).products.length, 2);
+  const capacityBilling = await (await routes.GET(request("/api/billing", undefined, other))).json();
+  assert.equal(capacityBilling.capacity.limit, 20);
+  assert.ok(capacityBilling.payments.some(p => p.reference === capReference && p.capacity === 20));
+  await capRef.update({ expiresAt: Timestamp.fromMillis(Date.now() - 1) });
+  assert.equal((await publicStore.findPublishedShop(`${slug}-other`)).products.length, 0);
+  assert.equal((await client.getDocFromServer(orderProduct("slot-20"))).exists(), true);
+  await assert.rejects(client.setDoc(orderProduct("slot-12"), product), { code: "permission-denied" });
+  await capRef.update({ limit: 50, expiresAt: Timestamp.fromMillis(Date.now() + 1e9) });
+  await client.setDoc(orderProduct("slot-50"), product);
+  await assert.rejects(client.setDoc(orderProduct("slot-51"), product), { code: "permission-denied" });
+  await capRef.update({ limit: 100 });
+  await client.setDoc(orderProduct("slot-100"), product);
+  await assert.rejects(client.setDoc(orderProduct("slot-101"), product), { code: "permission-denied" });
+  console.log("PASS verified product capacity, spoofed amounts, cross-tenant access, concurrent checkout and expiry");
+  const { reserveImageUpload, reservePaymentVerification } = load("lib/request-limits.ts");
+  const now = Date.now();
+  const uploadLimit = db.doc(`imageUploadLimits/${other}`);
+  await uploadLimit.set({ window: Math.floor(now / 600_000), day: Math.floor(now / 86_400_000), count: 29, daily: 29 });
+  assert.deepEqual((await Promise.all([reserveImageUpload(other, now), reserveImageUpload(other, now)])).sort(), ["allowed", "limited"]);
+  await assert.rejects(client.setDoc(client.doc(orderWeb, `imageUploadLimits/${other}`), { count: 0 }), { code: "permission-denied" });
+  const verificationLimit = db.doc(`paymentVerificationLimits/${other}`);
+  await verificationLimit.set({ window: Math.floor(now / 60_000), count: 19 });
+  assert.deepEqual((await Promise.all([reservePaymentVerification(other, now), reservePaymentVerification(other, now)])).sort(), [false, true]);
+  console.log("PASS server-enforced upload and payment verification rate limits");
+
 
   const updatedSite = { ...site, colour: "#178443" };
   assert.equal((await builder.POST(request("/api/website", { action: "save", revision: 1, site: updatedSite }, uid))).status, 200);

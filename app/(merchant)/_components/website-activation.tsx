@@ -5,7 +5,7 @@ import { ArrowUpRight, Check, Copy, Globe2, LockKeyhole, MessageCircle } from "l
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Business } from "@/lib/business";
-import { formatPlanPrice, isPaidPlan, type PaidPlan, type PaymentKind } from "@/lib/plans";
+import { formatPlanPrice, isPaidPlan, type PaidPlan, type PaymentKind, type ChristmasOffer } from "@/lib/plans";
 import { CustomerCare } from "@/app/_components/customer-care";
 
 export type ActivationStatus = {
@@ -18,7 +18,7 @@ type Summary = ActivationStatus & {
   prices: Record<PaidPlan, number>;
   checkoutTypes: Record<PaidPlan, PaymentKind>;
   renewalPrices: Record<PaidPlan, number>;
-  launch?: { remaining: number; available: number } | null;
+  launch?: ChristmasOffer | null;
 };
 
 function useActivation(user: User, shopStatus: Business["status"]) {
@@ -80,7 +80,7 @@ export function WebsiteActivation({ user, business }: { user: User; business: Bu
   if (data === undefined) return <div className="merchant-skeleton activation-skeleton" role="status" aria-label="Loading website status" />;
   const plan = data && isPaidPlan(data.plan) ? data.plan : null;
   const renewal = !!(plan && data?.checkoutTypes?.[plan] === "renewal");
-  const blocked = data?.launch?.available === 0 && !renewal;
+  const blocked = data?.launch?.active === true && data.launch.available === 0 && !renewal;
   const price = plan && data?.prices?.[plan] ? formatPlanPrice(data.prices[plan]) : "";
   const title = !data ? "Website activation" : data.held ? "Your website is on hold"
     : data.live ? "Your website is live" : data.active ? "Your website is private"
@@ -97,7 +97,7 @@ export function WebsiteActivation({ user, business }: { user: User; business: Bu
         {data.active && !data.live && (business.plan === "eazy-plus"
           ? <Link href="/dashboard/website?tab=pages" className="merchant-button">Open website editor</Link>
           : <CustomerCare context="activating my paid storefront" shop={address} />)}
-        {blocked ? <p>{data.launch?.remaining === 0 ? "The launch offer is closed." : "The remaining spots are in checkout. Check again shortly."}</p>
+        {blocked ? <p>The remaining Christmas spots are in checkout. Check again shortly.</p>
           : plan && data.renewalPrices?.[plan] ? (
             <p>{renewal ? "" : "Your setup includes the first 12 months. "}Hosting renewal is {formatPlanPrice(data.renewalPrices[plan])} per year.</p>
           ) : null}

@@ -10,7 +10,7 @@ export async function POST(request: Request) {
     const event = JSON.parse(body.toString("utf8"));
     if (event?.event === "charge.success" && typeof event.data?.reference === "string") {
       const status = await completePayment(event.data.reference, { mode });
-      if (status !== "paid") return privateJson({ message: "Payment is awaiting verification." }, 503);
+      if (status !== "paid" && status !== "review") return privateJson({ message: "Payment is awaiting verification." }, 503);
     }
     return privateJson({ received: true });
   } catch (error) {

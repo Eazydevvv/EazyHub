@@ -17,7 +17,7 @@ const destinations = [
   { href: "/dashboard/website", label: "My Website", icon: Globe2 },
   { href: "/dashboard/products", label: "Products", icon: Package },
   { href: "/dashboard/billing", label: "Billing", icon: CreditCard },
-  { href: "/dashboard/account", label: "Account Settings", icon: Settings2 },
+  { href: "/dashboard/account", label: "Account", icon: Settings2 },
 ];
 
 export function Workspace({ children }: { children: (user: User, business: Business) => ReactNode }) {
@@ -37,7 +37,7 @@ export function Workspace({ children }: { children: (user: User, business: Busin
               ))}
             </nav>
             <div className="workspace-utilities">
-              <CustomerCare context={pathname.startsWith("/dashboard/website") ? "editing my website" : "managing my dashboard"} shop={`https://${SHOP_DOMAIN}/${business.slug}`} />
+              <CustomerCare label="Help" context={pathname.startsWith("/dashboard/website") ? "editing my website" : "managing my dashboard"} shop={`https://${SHOP_DOMAIN}/${business.slug}`} />
               <LogoutButton />
             </div>
           </header>

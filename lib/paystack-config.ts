@@ -32,6 +32,12 @@ export function paystackConfiguration() {
     const project = process.env.PAYSTACK_TEST_PROJECT_ID?.trim();
     if (!project) issues.push("missing-test-project");
     else if (project !== process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim()) issues.push("test-project-mismatch");
+    if (project && project === process.env.PAYSTACK_LIVE_PROJECT_ID?.trim()) issues.push("test-live-project-overlap");
+  } else {
+    const project = process.env.PAYSTACK_LIVE_PROJECT_ID?.trim();
+    if (!project) issues.push("missing-live-project");
+    else if (project !== process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim()) issues.push("live-project-mismatch");
+    if (project && project === process.env.PAYSTACK_TEST_PROJECT_ID?.trim()) issues.push("test-live-project-overlap");
   }
   if (!process.env.EAZYHUB_APP_ORIGIN?.trim()) issues.push("missing-origin");
   else if (!callbackOrigin()) issues.push("invalid-origin");

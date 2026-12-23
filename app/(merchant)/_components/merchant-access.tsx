@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingView } from "@/app/_components/loading-view";
 import { FirebaseError } from "firebase/app";
 import type { User } from "firebase/auth";
 import { useRouter } from "next/navigation";
@@ -7,7 +8,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@/lib/auth-context";
 import type { Business } from "@/lib/business";
 import { watchBusiness } from "@/lib/business-store";
-import { AuthUnavailable, RetryNotice, Spinner } from "./brand";
+import { AuthUnavailable, RetryNotice } from "./brand";
 import { LogoutButton } from "./logout-button";
 
 type BusinessState =
@@ -32,9 +33,7 @@ const setupHints: Partial<Record<string, string>> = {
 
 function LoadingGate({ message }: { message: string }) {
   return (
-    <main className="merchant-gate">
-      <p className="merchant-inline-icon" role="status"><Spinner /> {message}</p>
-    </main>
+    <LoadingView message={message} />
   );
 }
 

@@ -13,10 +13,13 @@ import { productForStorefront, shopForStorefront } from "@/lib/storefront";
 import type { Website } from "@/lib/website";
 import { RetryNotice, Spinner } from "../../../_components/brand";
 import { useProducts } from "../../../_components/use-products";
+import { useProductCapacity } from "../../../_components/use-product-capacity";
+import { withinProductCapacity } from "@/lib/product-capacity";
 import { FounderAccess, FounderHeader } from "../../founder-access";
 
 function Preview({ ownerId, user }: { ownerId: string; user: User }) {
   const products = useProducts(ownerId);
+  const capacity = useProductCapacity(ownerId);
   const [business, setBusiness] = useState<Business | null>();
   const [failed, setFailed] = useState(false);
   const [site, setSite] = useState<Website | null>();
@@ -70,8 +73,8 @@ function Preview({ ownerId, user }: { ownerId: string; user: User }) {
             : !business || products.status === "loading" || (isPlus && site === undefined) ? <p role="status" className="merchant-inline-icon"><Spinner /> Loading the shop…</p>
               : <div className="merchant-preview-frame">
                 {isPlus && site ? <WebsiteView site={site} page={page} slug={business.slug} select={setPage}
-                  shop={shopForStorefront(business)} products={products.products.map(productForStorefront)} />
-                  : <Storefront shop={shopForStorefront(business)} products={products.products.map(productForStorefront)} preview />}
+                  shop={shopForStorefront(business)} products={products.products.filter(product => withinProductCapacity(product.id, capacity.limit)).map(productForStorefront)} />
+                  : <Storefront shop={shopForStorefront(business)} products={products.products.filter(product => withinProductCapacity(product.id, capacity.limit)).map(productForStorefront)} preview />}
               </div>}
       </main>
     </>

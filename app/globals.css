@@ -44,3 +44,33 @@ a:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
+
+.hub-opening { min-height: 100dvh; display:grid; justify-items:center; align-content:center; gap:.8rem; background:radial-gradient(ellipse at 50% 40%,#e5efdf,transparent 54%),#faf9f4; color:#183f30; font-family:system-ui,sans-serif }
+.hub-opening strong { font-size:2rem; letter-spacing:-.08em; line-height:1.15 }
+.hub-opening strong span { color:#598656 }
+.hub-opening p { font-size:.9rem; color:#466352 }
+.hub-mark { display:grid; place-items:center; width:4rem; aspect-ratio:1; background:#215740; color:#eff9cc; border-radius:1.35rem; box-shadow:0 10px 25px #1c46232b, inset 0 1px 1px #ffffff50 }
+.hub-track { width:9rem; height:4px; border-radius:1rem; overflow:hidden; background:#d7e3d4; margin-top:.6rem }
+.hub-track:before { content:""; display:block; width:45%; height:100%; border-radius:inherit; background:#2d6646 }
+.hub-dots { display:inline-flex; gap:3px; align-items:center; vertical-align:middle; height:1.1rem }
+.hub-dots i { width:4px; height:4px; border-radius:100%; background:currentColor }
+.shop-placeholder { width:min(94%,75rem); margin:auto; padding:1rem 0; display:grid; gap:2rem }
+.shop-placeholder > div,.shop-placeholder section,.shop-placeholder aside { display:flex; gap:1rem; align-items:center; justify-content:space-between }
+.shop-placeholder i { display:block; border-radius:.8rem; height:2rem; width:7rem; background:linear-gradient(110deg,#eaece5 35%,#f7f8f4 50%,#eaece5 65%); background-size:240% 100% }
+.shop-placeholder section>div { flex:1; display:grid; gap:1rem }
+.shop-placeholder section i { width:85% }
+.shop-placeholder section i:first-child { height:4rem }
+.shop-placeholder section i:last-child { width:48% }
+.shop-placeholder section>i:last-child { height:clamp(13rem,35vw,25rem) }
+.shop-placeholder aside i { flex:1; height:auto; aspect-ratio:4/5 }
+@media(max-width:40rem){.shop-placeholder section{display:grid;grid-template-columns:1fr}.shop-placeholder section>i:last-child{width:100%}.shop-placeholder aside i:nth-child(n+3){display:none}}
+@media(prefers-reduced-motion:no-preference){
+ .hub-track:before{animation:hub-slide 1.05s ease-in-out infinite alternate}
+ .hub-dots i{animation:hub-bounce .85s ease-in-out infinite alternate}
+ .hub-dots i:nth-child(2){animation-delay:.15s}.hub-dots i:last-child{animation-delay:.3s}
+ .shop-placeholder i,.offer-pending{animation:hub-sheen 1.6s linear infinite}
+ @keyframes hub-slide{to{transform:translateX(122%)}}
+ @keyframes hub-bounce{from{opacity:.4;transform:translateY(2px)}to{transform:translateY(-2px)}}
+ @keyframes hub-sheen{from{background-position:100% 0}to{background-position:0% 0}}
+}
+.offer-pending { padding:.55rem .8rem; font-size:.84rem; border-radius:.65rem; background:linear-gradient(110deg,#8881 35%,#8883 50%,#8881 65%); background-size:240% 100% }

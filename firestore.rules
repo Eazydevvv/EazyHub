@@ -223,6 +223,23 @@ service cloud.firestore {
         && get(businessPath(ownerId)).data.plan in ['eazy-order', 'eazy-plus'];
     }
 
+    function canCreateProductSlot(ownerId, productId) {
+      let path = /databases/$(database)/documents/productCapacity/$(ownerId);
+      return productId.matches('^slot-(0[1-9]|10)$') ||
+        (exists(path) && get(path).data.expiresAt is timestamp
+          && get(path).data.expiresAt > request.time
+          && ((get(path).data.limit in [20, 50, 100] && productId.matches('^slot-(1[1-9]|20)$'))
+            || (get(path).data.limit in [50, 100] && productId.matches('^slot-(2[1-9]|[34][0-9]|50)$'))
+            || (get(path).data.limit == 100 && productId.matches('^slot-(5[1-9]|[6-9][0-9]|100)$'))));
+    }
+
+    // The owner may see their allowance, but only Admin SDK payment verification writes it.
+    match /productCapacity/{ownerId} {
+      allow get: if isOwner(ownerId) || isFounder();
+      allow list, write: if false;
+      match /payments/{paymentId} { allow read, write: if false; }
+    }
+
     match /businesses/{ownerId} {
       allow get: if isOwner(ownerId) || isFounder();
       // Public shops are served by the subscription-checked server route.
@@ -251,9 +268,9 @@ service cloud.firestore {
       match /products/{productId} {
         allow read: if isFounder() || (isOwner(ownerId) && get(businessPath(ownerId)).data.ownerId == ownerId);
 
-        // Only ten document IDs may be created, even through the SDK or REST API.
+        // Only canonical slots inside a server-confirmed paid allowance may be created.
         allow create: if canWriteProducts(ownerId)
-          && productId.matches('^slot-(0[1-9]|10)$')
+          && canCreateProductSlot(ownerId, productId)
           && validProduct(request.resource.data, ownerId)
           && request.resource.data.createdAt == request.time;
 
@@ -323,6 +340,9 @@ service cloud.firestore {
     match /customDomains/{document=**} { allow read, write: if false; }
     match /billingPayments/{document=**} { allow read, write: if false; }
     match /billingLimits/{document=**} { allow read, write: if false; }
+    match /imageUploadLimits/{document=**} { allow read, write: if false; }
+    match /paymentVerificationLimits/{document=**} { allow read, write: if false; }
+    match /launchOffers/{document=**} { allow read, write: if false; }
     match /billingCharges/{document=**} { allow read, write: if false; }
     match /customAiUsage/{document=**} { allow read, write: if false; }
     match /customAiClients/{document=**} { allow read, write: if false; }

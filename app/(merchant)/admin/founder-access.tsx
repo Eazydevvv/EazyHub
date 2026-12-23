@@ -1,11 +1,12 @@
 "use client";
 
+import { LoadingView } from "@/app/_components/loading-view";
 import type { User } from "firebase/auth";
 import { LockKeyhole } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@/lib/auth-context";
-import { Brand, RetryNotice, Spinner } from "../_components/brand";
+import { Brand, RetryNotice } from "../_components/brand";
 import { LogoutButton } from "../_components/logout-button";
 
 function CheckFounder({ user, children }: { user: User; children: (user: User) => ReactNode }) {
@@ -22,7 +23,7 @@ function CheckFounder({ user, children }: { user: User; children: (user: User) =
 
   if (access === "granted") return <>{children(user)}</>;
   if (access === "checking") {
-    return <main className="merchant-gate"><p className="merchant-inline-icon" role="status"><Spinner /> Checking founder access…</p></main>;
+    return <LoadingView message="Checking founder access…" />;
   }
   if (access === "error") {
     return <main className="merchant-gate"><RetryNotice message="Couldn’t verify founder access. Please try again." /></main>;
@@ -43,7 +44,7 @@ function CheckFounder({ user, children }: { user: User; children: (user: User) =
 export function FounderAccess({ children }: { children: (user: User) => ReactNode }) {
   const session = useAuth();
   if (session.status === "loading") {
-    return <main className="merchant-gate"><p className="merchant-inline-icon" role="status"><Spinner /> Checking your session…</p></main>;
+    return <LoadingView message="Checking your session…" />;
   }
   if (session.status === "unavailable") {
     return <main className="merchant-gate"><RetryNotice message="Couldn’t connect to EazyHub. Please try again." /></main>;
