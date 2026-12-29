@@ -75,34 +75,44 @@ function BillingPanel({ user, business }: { user: User; business: Business }) {
     const controller = new AbortController();
     async function load() {
       try {
-        const headers = {
-          Authorization: `Bearer ${await user.getIdToken()}`,
-          "Content-Type": "application/json",
-        };
-        const reference = new URLSearchParams(window.location.search).get("reference");
-        if (reference) {
-          const response = await fetch("/api/billing", {
-            method: "POST", headers, signal: controller.signal,
-            body: JSON.stringify({ action: "verify", reference }),
+        const signal=controller.signal;
+        let token=await user.getIdToken();
+        async function send(body?:string) {
+          const run=()=>fetch("/api/billing", {
+            method:body?"POST":"GET",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+            signal, cache:"no-store",body,
           });
-          const result = await response.json();
-          if (!controller.signal.aborted) {
-            setVerified(result.status === "paid");
-            if (result.status === "paid") {
-              setMessage("Payment verified.");
-            } else if (result.status === "review") {
-              setMessage(`Payment received and awaiting manual review. Contact Customer Care with reference ${reference} before trying another payment.`);
-            } else {
-              setMessage(result.message ?? "Payment is awaiting verification. Check again shortly.");
-            }
+          let response=await run();
+          if(response.status===401 && !signal.aborted){
+            token=await user.getIdToken(true);
+            response=await run();
           }
+          return response;
         }
-        const response = await fetch("/api/billing", { headers, signal: controller.signal });
-        if (!response.ok) throw new Error();
-        const result = await response.json() as Billing;
-        if (!controller.signal.aborted) setData(result);
+        const reference=new URLSearchParams(window.location.search).get("reference");
+        if(reference && /^eazy-[a-f0-9]{32}$/.test(reference)){
+          const result=await send(JSON.stringify({action:"verify",reference})).then(r=>r.json()).catch(()=>null);
+          if(signal.aborted)return;
+          setVerified(result?.status==="paid");
+          setMessage(result?.status==="paid"?"Payment verified.":result?.status==="review"?
+            "Payment received and awaiting review. Contact Customer Care with reference "+reference+" before paying again.":
+            "Payment is awaiting verification. Refresh Billing before trying another payment.");
+        }
+        const response=await send();
+        if(signal.aborted)return;
+        if(!response.ok){
+          setVerified(false);setData(undefined);
+          setMessage(response.status===401?"Your session could not be verified. Sign in again.":response.status===403?
+            "Finish setting up your shop to see Billing.":"Billing is temporarily unavailable (HTTP "+response.status+"). Refresh shortly. If you just paid, do not pay again.");
+          return;
+        }
+        const result=await response.json() as Billing;
+        if(!signal.aborted)setData(result);
       } catch {
-        if (!controller.signal.aborted) setMessage("Couldn’t load billing. Try again.");
+        if (!controller.signal.aborted) {
+          setVerified(false);setData(undefined);
+          setMessage("Could not connect to Billing. Refresh shortly. If you just paid, do not pay again.");
+        }
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
@@ -112,6 +122,7 @@ function BillingPanel({ user, business }: { user: User; business: Business }) {
   }, [user, refresh]);
 
   async function checkout(plan: PaidPlan, capacity?: CapacityTier) {
+    setVerified(false);
     setBusy(true);
     setMessage("");
     try {
@@ -201,7 +212,7 @@ function BillingPanel({ user, business }: { user: User; business: Business }) {
               <p className="merchant-notice">The remaining Christmas spots are in checkout. Refresh Billing in a few minutes.</p>
             ) : data.ready && plan && !data.held ? (
               <div className="merchant-action-row">
-                <button type="button" disabled={busy} className="merchant-button" onClick={() => void checkout(plan)}>
+                <button type="button" disabled={busy || loading} className="merchant-button" onClick={() => void checkout(plan)}>
                   {busy ? <Spinner /> : <CreditCard size={17} aria-hidden="true" />}
                   {isRenewal ? (data.active ? "Renew website" : "Renew & Reactivate Website") : "Pay & Activate Website"}
                   {" · "}{formatPlanPrice(data.prices[plan])}
@@ -248,7 +259,7 @@ function BillingPanel({ user, business }: { user: User; business: Business }) {
           {capacityTiers.map(tier => <div className="merchant-settings-panel billing-card" key={tier}>
             <h3>{tier} products</h3>
             <p className="plan-price">{formatPlanPrice(data.capacityPrices[tier])} <small>/ year</small></p>
-            <button type="button" className="merchant-button" disabled={busy || !data.active || !data.ready || data.held || tier < data.capacity.limit}
+            <button type="button" className="merchant-button" disabled={busy || loading || !data.active || !data.ready || data.held || tier < data.capacity.limit}
               onClick={() => void checkout("eazy-order", tier)}>
               {tier < data.capacity.limit ? "Higher tier active" : tier === data.capacity.limit ? "Renew capacity" : "Upgrade capacity"}
             </button>
@@ -280,6 +291,7 @@ function BillingPanel({ user, business }: { user: User; business: Business }) {
           type="button"
           className="merchant-logout"
           onClick={() => {
+            setVerified(false);
             setLoading(true);
             setMessage("");
             setRefresh((value) => value + 1);

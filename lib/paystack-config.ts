@@ -16,6 +16,8 @@ export function callbackOrigin() {
   try {
     const url = new URL(process.env.EAZYHUB_APP_ORIGIN?.trim() || "");
     if (url.username || url.password || url.pathname !== "/" || url.search || url.hash) return null;
+    const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) || url.hostname.endsWith(".localhost");
+    if ((local || url.protocol !== "https:") && (process.env.VERCEL === "1" || paymentMode() === "live")) return null;
     if (url.protocol === "https:" || (paymentMode() === "test" && url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname))) return url.origin;
   } catch { return null; }
   return null;

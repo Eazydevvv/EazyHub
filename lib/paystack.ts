@@ -13,9 +13,8 @@ import { validateWebsite } from "./website";
 
 const referencePattern = /^eazy-[a-f0-9]{32}$/;
 type Intent = { uid: string; plan: PaidPlan; amount: number; email: string; mode: Mode; kind?: PaymentKind; capacity?: CapacityTier; discounted?: boolean; status: "pending" | "paid" | "review" };
-export class BillingError extends Error {
-  constructor(message: string, readonly status = 400) { super(message); }
-}
+export { BillingError } from "./billing-error";
+import { BillingError } from "./billing-error";
 
 export function paystackReady() {
   return paystackConfiguration().issues.length === 0;

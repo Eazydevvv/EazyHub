@@ -1,11 +1,6 @@
-
-import {
-  BillingError,
-  completePayment,
-  initializePayment,
-  merchantBilling,
-} from "@/lib/paystack";
-
+import { BillingError } from "@/lib/billing-error";
+import { serverIssue } from "@/lib/server-diagnostics";
+import { paystackConfiguration } from "@/lib/paystack-config";
 import { isPaidPlan } from "@/lib/plans";
 import { isCapacityTier } from "@/lib/product-capacity";
 import {
@@ -15,20 +10,11 @@ import {
 } from "@/lib/server-request";
 
 function failure(error: unknown) {
-  if (process.env.NODE_ENV === "development") {
-    console.error("BILLING ERROR:", {
-      name: error instanceof Error ? error.name : typeof error,
-      code: (error as { code?: unknown })?.code,
-      status: error instanceof BillingError ? error.status : undefined,
-    });
+  if (error instanceof BillingError) {
+    return privateJson({message:error.message},error.status);
   }
-
-  return error instanceof BillingError
-    ? privateJson({ message: error.message }, error.status)
-    : privateJson(
-        { message: "Billing is temporarily unavailable. Try again shortly." },
-        502
-      );
+  serverIssue("billing",error);
+  return privateJson({message:"Billing is temporarily unavailable. Try again shortly."},503);
 }
 
 export async function GET(request: Request) {
@@ -45,6 +31,9 @@ export async function GET(request: Request) {
     const summaryOnly =
       new URL(request.url).searchParams.get("summary") === "1";
 
+    const {issues}=paystackConfiguration();
+    if (issues.length) console.warn("EAZYHUB_PAYMENT_CONFIG",issues);
+    const {merchantBilling}=await import("@/lib/paystack");
     const billing = await merchantBilling(session.uid, summaryOnly);
 
     return privateJson(billing);
@@ -73,6 +62,7 @@ export async function POST(request: Request) {
       );
     }
 
+    const {completePayment,initializePayment}=await import("@/lib/paystack");
     if (body.action === "verify" && typeof body.reference === "string") {
       return privateJson({
         status: await completePayment(body.reference, {

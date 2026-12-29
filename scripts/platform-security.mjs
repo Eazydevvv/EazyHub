@@ -287,6 +287,24 @@ try {
   const after = `${uid}-regular`;
   await db.doc(`businesses/${after}`).set(business(after, `${slug}-regular`, "eazy-order"));
   const offerRoute = load("app/api/launch-spots/route.ts");
+  const previousOrigin = process.env.EAZYHUB_APP_ORIGIN;
+  const previousVercel = process.env.VERCEL;
+  process.env.VERCEL="1";
+  process.env.EAZYHUB_APP_ORIGIN="http://localhost:3000";
+  assert.ok(paystackConfiguration().issues.includes("invalid-origin"));
+  assert.equal((await offerRoute.GET()).status,200);
+  const bill = await routes.GET(request("/api/billing",undefined,other));
+  assert.equal(bill.status,200);
+  assert.equal((await bill.json()).ready,false);
+  process.env.EAZYHUB_APP_ORIGIN="https://example.com";
+  assert.equal(paystackConfiguration().issues.length,0);
+  process.env.PAYSTACK_TEST_PROJECT_ID="wrong";
+  assert.equal((await offerRoute.GET()).status,503);
+  process.env.PAYSTACK_TEST_PROJECT_ID=project;
+  process.env.EAZYHUB_APP_ORIGIN=previousOrigin;
+  if(previousVercel===undefined)delete process.env.VERCEL;else process.env.VERCEL=previousVercel;
+  console.log("PASS correct ledger selection, protected checkout and hosted callback");
+
   const closed = await (await offerRoute.GET()).json();
   assert.equal(closed.active, false);
   assert.equal(closed.price, ORDER_REGULAR_PRICE);

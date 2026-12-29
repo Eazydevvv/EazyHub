@@ -1,0 +1,5 @@
+import "server-only";
+
+export class BillingError extends Error {
+  constructor(message: string, readonly status = 400) { super(message); }
+}

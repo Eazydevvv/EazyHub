@@ -1,9 +1,12 @@
 import "server-only";
 import { existsSync } from "node:fs";
-import { founderAuth } from "./firebase-admin";
+import { serverIssue } from "./server-diagnostics";
 
 function authDiagnostic(reason: string, error?: unknown) {
-  if (process.env.NODE_ENV !== "development") return;
+  if (process.env.NODE_ENV !== "development") {
+    if (error) serverIssue("session", error);
+    return;
+  }
 
   const code = (error as { code?: unknown } | undefined)?.code;
   const message = error instanceof Error ? error.message.toLowerCase() : "";
@@ -41,6 +44,7 @@ export async function merchantSession(request: Request) {
     return null;
   }
   try {
+    const { founderAuth } = await import("./firebase-admin");
     const session = await founderAuth().verifyIdToken(token, true);
     if (!/^[\w-]{1,128}$/.test(session.uid)) {
       authDiagnostic("Invalid UID format");
