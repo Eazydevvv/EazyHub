@@ -9,7 +9,7 @@ import { imageUrl } from "@/lib/shop-image";
 import { heroProductPhotos, whatsappContact, whatsappOrder, type OrderItem, type StorefrontImage, type StorefrontProduct, type StorefrontShop } from "@/lib/storefront";
 import "./storefront.css";
 import { businessCategories } from "@/lib/business";
-import { fontStacks, heroLayout } from "@/lib/shop-design";
+import { fontStacks, heroLayout, sequence, visible } from "@/lib/shop-design";
 import "./studio-storefront.css";
 
 type BagLine = { id: string; size: string; quantity: number };
@@ -184,13 +184,22 @@ export function Storefront({ shop, products, preview = false, catalog }: {
   const editorial = shop.editorial;
   const design = editorial ? undefined : shop.design;
   const studio = design?.studio;
-  const showHero = studio?.showHero !== false;
-  const showAbout = studio?.showAbout !== false;
-  const showContact = !editorial && studio?.showContact !== false;
+  const showHero = visible(studio,"hero");
+  const showAbout = visible(studio,"story");
+  const showContact = !editorial && visible(studio,"contact");
   const hasStudio = studio && Object.keys(studio).length > 0;
   const chosenHero = design && heroLayout(design);
   const autoPhotos = !editorial && !catalog && !shop.cover && showHero ? heroProductPhotos(products) : [];
-  const heroCover = shop.cover ?? (chosenHero === "overlay" ? autoPhotos[0]?.asset : undefined);
+  const slides = shop.cover ? [shop.cover,...(studio?.slideShow ? studio.slides ?? [] : [])] : [];
+  const [slide, setSlide] = useState(0);
+  const [paused, setPaused] = useState<boolean>();
+  const slideCount = slides.length;
+  useEffect(() => {
+    if (slideCount < 2 || paused || !showHero || (paused===undefined && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+    const timer = window.setInterval(()=>setSlide(n=>(n+1)%slideCount), 4800);
+    return ()=>window.clearInterval(timer);
+  }, [paused,slideCount,showHero]);
+  const heroCover = slides[slide % (slideCount || 1)] ?? (chosenHero === "overlay" ? autoPhotos[0]?.asset : undefined);
   const mosaic = !heroCover && autoPhotos.length > 0;
   const categoryLabel = shop.category && shop.category !== "other" ? businessCategories[shop.category] : undefined;
   const heroDescription = !editorial && showAbout && shop.description.length > 180
@@ -244,6 +253,9 @@ export function Storefront({ shop, products, preview = false, catalog }: {
     "--cover-fit": design?.coverFit ?? (design ? "contain" : "cover"),
     "--cover-position": `${design?.focusX ?? 50}% ${design?.focusY ?? 50}%`,
     ...(hasStudio && studio ? {
+      "--s2-position": `${studio.mobileX ?? design?.focusX ?? 50}% ${studio.mobileY ?? design?.focusY ?? 50}%`,
+      "--s2-light": 1-(studio.dim ?? 0)/100,
+      "--s2-price": studio.priceColour,
       "--studio-button": studio.buttonColour ?? shop.colour,
       "--studio-on-button": studioInk(studio.buttonColour ?? shop.colour),
       ...(studio.headingFont ? { "--studio-heading": fontStacks[studio.headingFont] } : {}),
@@ -255,9 +267,9 @@ export function Storefront({ shop, products, preview = false, catalog }: {
     } : {}),
   } as CSSProperties;
 
-  const sectionOrder = studio?.sectionOrder === "story" ? ["story", "products", "contact"] as const
-    : studio?.sectionOrder === "contact" ? ["contact", "products", "story"] as const
-      : ["products", "story", "contact"] as const;
+  const sectionOrder = sequence(studio).filter(id=>visible(studio,id));
+  const picks = products.filter(p=>studio?.featured?.includes(p.id));
+  const splitSocial = Boolean(studio?.order || studio?.hidden || studio?.showSocials !== undefined);
   const shopNavigation = <>
     <a href="#shop">Shop</a>
     {showAbout && <a href="#about">Our story</a>}
@@ -266,6 +278,7 @@ export function Storefront({ shop, products, preview = false, catalog }: {
 
   return (
     <div className={`shopfront ${editorial ? "shop-editorial" : ""}`} style={colour}
+      data-grid-mode={studio?.gridMode} data-corners={studio?.corners} data-depth={studio?.buttonDepth} data-custom-price={studio?.priceColour}
       data-personality={design?.personality} data-type={design?.typography} data-layout={design?.layout}
       data-hero={chosenHero} data-category={shop.category} data-motion={design?.motion || undefined}
       data-studio={hasStudio || undefined} data-paper={Boolean(studio?.background) || undefined}
@@ -281,7 +294,7 @@ export function Storefront({ shop, products, preview = false, catalog }: {
         <div className="shop-wrap shop-header-inner">
           <a href={catalog || !showHero ? "#shop" : "#home"} className="shop-wordmark">
             {shop.logo && <StorePhoto asset={shop.logo} alt="" thumbnail />}
-            {editorial?.wordmark ?? shop.name}{editorial && <span>.</span>}
+            {preview ? <span key={shop.name} className="s2-word">{editorial?.wordmark??shop.name}</span> : (editorial?.wordmark ?? shop.name)}{editorial && <span>.</span>}
           </a>
           {!catalog && <nav aria-label="Shop navigation">{shopNavigation}</nav>}
           <button type="button" className="shop-cart-trigger" onClick={() => setCartOpen(true)}>
@@ -291,9 +304,15 @@ export function Storefront({ shop, products, preview = false, catalog }: {
       </header>
 
       {!catalog && !showHero && <h1 className="shop-sr-only">{shop.name}</h1>}
-      {!catalog && showHero && <section id="home" className={`shop-hero ${heroCover ? "shop-hero-photo" : ""} ${mosaic ? "shop-hero-auto" : ""}`}
+      {sectionOrder.map((section) => <Fragment key={section}>
+        {!catalog && section==="announcement" && studio?.announcement?.trim() && <aside className="s2-announce" data-block={section}>{studio.announcement}</aside>}
+        {!catalog && section==="hero" && showHero && <section id="home" className={`shop-hero ${heroCover ? "shop-hero-photo" : ""} ${mosaic ? "shop-hero-auto" : ""}`}
         data-no-photo={!heroCover && !mosaic || undefined}>
         {heroCover && <StorePhoto asset={heroCover} alt="" wide eager />}
+        {slideCount > 1 && <div className="s2-slide">
+          <button type="button" aria-label="Next cover photo" onClick={()=>setSlide(n=>(n+1)%slideCount)}>{slide%slideCount+1} / {slideCount} →</button>
+          <button type="button" onClick={()=>setPaused(paused===undefined?window.matchMedia("(prefers-reduced-motion: reduce)").matches?false:true:!paused)}>{paused===undefined?<><span className="s2-play">Play</span><span className="s2-pause">Pause</span></>:paused?"Play":"Pause"}</button>
+        </div>}
         <div className="shop-wrap shop-hero-copy">
           {editorial ? <p className="shop-kicker">{editorial.collectionLabel}</p>
             : categoryLabel && <p className="shop-kicker shop-industry-label">{categoryLabel}</p>}
@@ -314,7 +333,21 @@ export function Storefront({ shop, products, preview = false, catalog }: {
         </div>}
       </section>}
 
-      {sectionOrder.map((section) => <Fragment key={section}>
+        {!catalog && section==="featured" && picks.length>0 && <section className="shop-wrap s2-extra" data-block={section}>
+          <h2>Featured products</h2><div className="shop-product-grid">
+          {picks.map(product=><ProductCard key={product.id} product={product} selectedSize={selectedSizes[product.id]} featured={false}
+            onSize={size=>setSelectedSizes(prev=>({...prev,[product.id]:size}))} onAdd={()=>add(product)}/>)}</div>
+        </section>}
+        {!catalog && (section==="reviews" || section==="faq" || section==="delivery") && studio?.[section]?.trim() &&
+          <section className="shop-wrap s2-extra" data-block={section}>
+            <h2>{{reviews:"Customer reviews",faq:"Frequently asked questions",delivery:"Delivery information"}[section]}</h2>
+            {studio[section]?.split("\n").filter(line=>line.trim()).map((line,i)=>{
+              const [title,...details] = line.split("|");
+              return section==="faq" && details.length ? <details key={i}><summary>{title}</summary><p>{details.join("|")}</p></details>
+                : section==="reviews" ? <blockquote key={i}>{title}{details.length>0 && <cite> — {details.join("|")}</cite>}</blockquote> : <p key={i}>{line}</p>;
+            })}
+          </section>}
+        {!catalog && !editorial && splitSocial && section==="socials" && <StoreContact shop={shop} preview={preview} part="socials"/>}
         {section === "products" ? (
           <section id="shop" className="shop-wrap shop-collection">
         <header>
@@ -352,7 +385,7 @@ export function Storefront({ shop, products, preview = false, catalog }: {
         </h2>
         <p>{editorial?.aboutDescription ?? shop.description}</p>
       </section>
-        ) : section === "contact" && !catalog && showContact ? <StoreContact shop={shop} preview={preview} /> : null}
+        ) : section === "contact" && !catalog && showContact ? <StoreContact shop={shop} preview={preview} part={splitSocial ? "contact":undefined} /> : null}
       </Fragment>)}
 
       {!catalog && <>

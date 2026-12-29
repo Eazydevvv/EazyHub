@@ -1,3 +1,4 @@
+import { isShopImage, type ShopImage } from "./shop-image";
 import type { BusinessCategory } from "./business";
 
 export const personalities = {
@@ -24,7 +25,7 @@ export const heroLayouts = { full: "Full width", split: "Split", centered: "Cent
 export type HeroLayout = keyof typeof heroLayouts;
 
 export const fontChoices = {
-  modern: "Modern sans",
+  script: "Handwritten accent", modern: "Modern sans",
   classic: "Classic serif",
   elegant: "Elegant serif",
   rounded: "Friendly rounded",
@@ -34,6 +35,7 @@ export const fontChoices = {
 
 // Every value is a fixed local font stack, never merchant-provided CSS or URLs.
 export const fontStacks: Record<keyof typeof fontChoices, string> = {
+  script: "'Segoe Print', 'Bradley Hand', cursive",
   modern: "system-ui, -apple-system, sans-serif",
   classic: "Georgia, 'Times New Roman', serif",
   elegant: "Palatino, 'Book Antiqua', Georgia, serif",
@@ -43,6 +45,9 @@ export const fontStacks: Record<keyof typeof fontChoices, string> = {
 };
 
 export const studioChoices = {
+  gridMode: { two: "Two columns", one: "Single column", rail: "Swipe horizontally" },
+  corners: { square: "Square", rounded: "Rounded" },
+  buttonDepth: { flat: "Flat", raised: "Soft shadow" },
   headingFont: fontChoices,
   bodyFont: fontChoices,
   buttonShape: { sharp: "Square", soft: "Soft corners", pill: "Pill" },
@@ -55,13 +60,24 @@ export const studioChoices = {
   sectionOrder: { products: "Products first", story: "Story first", contact: "Contact first" },
 } as const;
 
-export const studioColourFields = ["background", "heroColour", "storyColour", "footerColour", "buttonColour"] as const;
-export const studioToggleFields = ["showHero", "showAbout", "showContact"] as const;
+export const studioColourFields = ["priceColour", "background", "heroColour", "storyColour", "footerColour", "buttonColour"] as const;
+export const studioToggleFields = ["slideShow","showSocials","showHero", "showAbout", "showContact"] as const;
 type StudioChoice = keyof typeof studioChoices;
 type StudioColour = typeof studioColourFields[number];
 type StudioToggle = typeof studioToggleFields[number];
 
-export type StudioSettings = {
+export const sections = {
+  announcement: "Announcement", hero: "Cover & introduction", featured: "Featured products",
+  products: "Catalogue", story: "Our story", reviews: "Customer reviews", faq: "FAQs",
+  delivery: "Delivery", contact: "Contact", socials: "Social links",
+} as const;
+export type Section = keyof typeof sections;
+export const blocks = Object.keys(sections) as Section[];
+export const copyLimits = { announcement: 140, reviews: 900, faq: 1200, delivery: 600 };
+export type StudioSettings = Partial<Record<keyof typeof copyLimits, string>> & {
+  mobileX?: number; mobileY?: number; dim?: number;
+  order?: Section[]; hidden?: Section[]; slides?: ShopImage[]; featured?: string[];
+} & {
   [Key in StudioChoice]?: keyof (typeof studioChoices)[Key]
 } & Partial<Record<StudioColour, string>> & Partial<Record<StudioToggle, boolean>>;
 
@@ -87,12 +103,20 @@ function knownKey<T extends object>(values: T, key: unknown): key is keyof T {
   return typeof key === "string" && Object.hasOwn(values, key);
 }
 
-const studioKeys = new Set<string>([...Object.keys(studioChoices), ...studioColourFields, ...studioToggleFields]);
+const studioKeys = new Set<string>([...Object.keys(copyLimits), "mobileX","mobileY","dim","order","hidden","slides","featured", ...Object.keys(studioChoices), ...studioColourFields, ...studioToggleFields]);
 
 export function validStudio(value: unknown): value is StudioSettings {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const settings = value as Record<string, unknown>;
   return Object.keys(settings).every((key) => studioKeys.has(key))
+    && Object.entries(copyLimits).every(([k,n]) => !(k in settings) || (typeof settings[k] === "string" && settings[k].length <= n))
+    && ["mobileX","mobileY","dim"].every(k => !(k in settings) || (typeof settings[k] === "number" && Number.isInteger(settings[k]) && settings[k]>=0 && settings[k]<=100))
+    && ["order","hidden"].every(k => {
+      const list = settings[k];
+      return list === undefined || (Array.isArray(list) && list.length <= blocks.length && new Set(list).size === list.length && list.every(v=>knownKey(sections,v)) && (k==="order" || !list.includes("products")));
+    })
+    && (settings.slides === undefined || (Array.isArray(settings.slides) && settings.slides.length<=2 && settings.slides.every(isShopImage)))
+    && (settings.featured === undefined || (Array.isArray(settings.featured) && settings.featured.length<=4 && settings.featured.every(v=>typeof v==="string" && v.length<=180)))
     && Object.entries(studioChoices).every(([key, choices]) => !Object.hasOwn(settings, key) || knownKey(choices, settings[key]))
     && studioColourFields.every((key) => !Object.hasOwn(settings, key) || (typeof settings[key] === "string" && /^#[0-9a-fA-F]{6}$/.test(settings[key])))
     && studioToggleFields.every((key) => !Object.hasOwn(settings, key) || typeof settings[key] === "boolean");
@@ -169,4 +193,21 @@ export const industryStyles: Record<BusinessCategory, IndustryStyle> = {
     design: style("minimal", "#246b57", "centered", "grid", { headingFont: "rounded", bodyFont: "modern", background: "#f4fbf7", heroColour: "#e2f2e8", storyColour: "#e6f1e7", buttonShape: "pill", buttonStyle: "solid", cardStyle: "bordered", imageRatio: "square", spacing: "airy" }) },
   other: { name: "Signature shop", description: "Confident evergreen branding and flexible product displays.",
     design: style("minimal", "#235640", "full", "grid", { headingFont: "modern", bodyFont: "modern", background: "#faf9f5", storyColour: "#e9efe7", buttonShape: "soft", buttonStyle: "solid", cardStyle: "bordered", imageRatio: "square", spacing: "balanced" }) },
+};
+
+export function sequence(studio?: StudioSettings) {
+  const middle: Section[] = studio?.sectionOrder === "story" ? ["story","products","contact"]
+    : studio?.sectionOrder === "contact" ? ["contact","products","story"] : ["products","story","contact"];
+  return Array.from(new Set<Section>([...(studio?.order ?? []),"announcement","hero","featured",...middle,...blocks]));
+}
+export function visible(studio: StudioSettings | undefined, id: Section) {
+  if (id === "products") return true;
+  if (studio?.hidden?.includes(id)) return false;
+  return (id !== "hero" || studio?.showHero !== false) && (id !== "story" || studio?.showAbout !== false)
+    && (id !== "contact" || studio?.showContact !== false) && (id !== "socials" || (studio?.showSocials ?? studio?.showContact) !== false);
+}
+export const extraStyles = {
+  sneakers: { name: "Sneaker drop", description: "Punchy type and a swipeable product rail.", design: style("bold","#c53517","full","grid",{headingFont:"condensed",buttonShape:"sharp",gridMode:"rail",background:"#f7f6f2",heroColour:"#ffdd59"}) },
+  jewellery: { name: "Fine jewellery", description: "Soft ivory, brass and delicate serif headings.", design: style("luxury","#795522","overlay","editorial",{headingFont:"classic",buttonStyle:"outline",background:"#fffaf0",spacing:"airy",imageRatio:"portrait"}) },
+  hair: { name: "Hair & wigs", description: "Editorial portraits in a plum boutique.", design: style("vibrant","#632449","split","grid",{headingFont:"elegant",buttonShape:"pill",corners:"rounded",imageRatio:"portrait",heroColour:"#fbe0ee",background:"#fff7fa"}) }
 };

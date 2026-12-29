@@ -140,7 +140,7 @@ service cloud.firestore {
         && design.get('motion', false) is bool;
     }
 
-    function validBusinessFields(data) {
+    function validBusinessFields(data, creating) {
       return data.keys().hasAll([
           'ownerId', 'slug', 'name', 'category', 'whatsappNumber', 'description',
           'brand', 'plan', 'status', 'createdAt', 'updatedAt'
@@ -150,7 +150,9 @@ service cloud.firestore {
           'brand', 'plan', 'status', 'createdAt', 'updatedAt', 'contact', 'design'
         ])
         && (!('contact' in data) || validContact(data.contact))
-        && (!('design' in data) || validDesign(data.design))
+        && (!('design' in data)
+          || (!creating && !data.diff(resource.data).affectedKeys().hasAny(['design']))
+          || validDesign(data.design))
         && data.name is string
         && data.name.size() >= 2 && data.name.size() <= 80
         && data.name.matches('(?s).*[^[:space:]].*')
@@ -246,7 +248,7 @@ service cloud.firestore {
       allow list: if isFounder();
 
       allow create: if isOwner(ownerId)
-        && validBusinessFields(request.resource.data)
+        && validBusinessFields(request.resource.data, true)
         && request.resource.data.ownerId == ownerId
         && validSlug(request.resource.data.slug)
         && request.resource.data.plan in ['eazy-order', 'eazy-plus']
@@ -259,7 +261,7 @@ service cloud.firestore {
         && resource.data.ownerId == ownerId
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['name', 'category', 'whatsappNumber', 'description', 'brand', 'updatedAt', 'contact', 'design'])
-        && validBusinessFields(request.resource.data)
+        && validBusinessFields(request.resource.data, false)
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['contact'])
           || contactMatchesLocation(ownerId, request.resource.data.get('contact', {})));
 

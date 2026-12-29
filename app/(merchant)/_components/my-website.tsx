@@ -39,7 +39,7 @@ function WebsiteWorkspace({ user, business, images, ai }: { user: User; business
     {active === "business" || active === "branding" ? <WebsiteSettings user={user} business={business} uploadsEnabled={images} magicAvailable={ai} brandingOnly={active === "branding"} />
       : plus ? <WebsiteEditor user={user} business={business} images={images} ai={ai} tab={active} />
         : active === "preview" ? <ShopPreview ownerId={user.uid} business={business} />
-          : <DesignEditor business={business} user={user} />}
+          : <DesignEditor images={images} business={business} user={user} />}
     {active === "business" && (
       <section className="merchant-settings-panel" style={{display:"grid", gap:"0.85rem"}}>
         <h2><Globe2 size={19} aria-hidden="true" /> Website address</h2>

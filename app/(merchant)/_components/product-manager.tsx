@@ -33,7 +33,7 @@ function ProductDialog({ title, onClose, children }: {
   );
 }
 
-function ProductEditor({ user, product, uploadsEnabled, magicAvailable, onClose }: {
+export function ProductEditor({ user, product, uploadsEnabled, magicAvailable, onClose }: {
   user: User; product: Product | null; uploadsEnabled: boolean; magicAvailable: boolean; onClose: () => void;
 }) {
   const [images, setImages] = useState<ShopImage[]>(product?.images ?? []);

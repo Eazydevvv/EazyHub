@@ -42,6 +42,7 @@ export function validateWebsite(value: unknown, uid: string, pageLimit: number, 
   const site = record(value);
   if (!site || !validShopDesign(site.design) || typeof site.colour !== "string" || !isBrandColour(site.colour)
     || !Array.isArray(site.pages) || site.pages.length < 1 || site.pages.length > pageLimit) return null;
+  if (site.design.studio?.slides?.some(image=>Object.keys(image).length!==2 || (cloud && image.cloud!==cloud) || !image.publicId.startsWith(`eazyhub/${uid}/cover/`))) return null;
   const pages: WebsitePage[] = [];
   const slugs = new Set<string>();
   const kinds = new Set<PageKind>();

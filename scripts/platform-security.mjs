@@ -116,6 +116,32 @@ try {
   const cssDesign = { personality: "bold", typography: "display", layout: "grid", hero: "split", coverFit: "contain", focusX: 25, focusY: 100, motion: true };
   await client.updateDoc(client.doc(web, `businesses/${uid}`), { design: cssDesign, updatedAt: client.serverTimestamp() });
   await assert.rejects(client.updateDoc(client.doc(web, `businesses/${uid}`), { design: { ...cssDesign, focusY: 101 }, updatedAt: client.serverTimestamp() }), { code: "permission-denied" });
+  const studio = {headingFont:"script",gridMode:"rail",mobileX:85,dim:10,showAbout:false,order:["products","hero"],hidden:["delivery"],reviews:"Nice",featured:["item"],slides:[{cloud:"test",publicId:"eazyhub/"+uid+"/cover/"+"f".repeat(32)}]};
+  const saveStudio = (value) => client.updateDoc(client.doc(web, "businesses/"+uid), { design:{...cssDesign,studio:value},updatedAt:client.serverTimestamp() });
+  await assert.rejects(saveStudio(studio),{code:"permission-denied"});
+  const schema = load("lib/shop-design.ts");
+  const full = { ...studio, ...Object.fromEntries(Object.entries(schema.studioChoices).map(([key,options])=>[key,Object.keys(options)[0]])),
+    ...Object.fromEntries(schema.studioColourFields.map(k=>[k,"#e5fada"])),...Object.fromEntries(schema.studioToggleFields.map(k=>[k,true])),
+    mobileY:60,announcement:"New",faq:"When | Now",delivery:"Here",featured:["a","b","c","d"],slides:[...studio.slides,...studio.slides]};
+  const handler=load("app/api/studio/route.ts");
+  const send=(studio,extra={},token=other)=>handler.POST(request("/api/studio",{design:{...cssDesign,studio},...extra},token));
+  const slides=full.slides.map(a=>({...a,publicId:a.publicId.replace(uid,other)}));
+  const ready={...full,slides};
+  assert.equal((await send(ready)).status,200);
+  assert.equal((await send(full)).status,400);
+  assert.equal((await send(ready,{status:"live"})).status,400);
+  assert.equal((await send(ready,{},null)).status,401);
+  assert.equal((await send({...ready,dim:101})).status,400);
+  const studioClient=browser(other);
+  await client.updateDoc(client.doc(studioClient,"businesses/"+other),{description:"Edited after studio save",updatedAt:client.serverTimestamp()});
+  assert.equal((await db.doc("businesses/"+other).get()).get("design.studio.dim"),10);
+
+  console.log("PASS full studio");
+
+  for (const invalid of [{dim:101},{hidden:["products"]},{unknown:true},{order:["hero","hero"]},{slides:[{cloud:"test",publicId:"eazyhub/"+other+"/cover/"+"f".repeat(32)}]}]) {
+    await assert.rejects(saveStudio(invalid),{code:"permission-denied"});
+  }
+  await assert.rejects(client.updateDoc(client.doc(web,"businesses/"+other),{design:cssDesign,updatedAt:client.serverTimestamp()}),{code:"permission-denied"});
   for (const field of [{ plan: "eazy-order" }, { status: "live" }, { ownerId: other }]) {
     await assert.rejects(client.updateDoc(client.doc(web, `businesses/${uid}`), { ...field, updatedAt: client.serverTimestamp() }), { code: "permission-denied" });
   }
@@ -286,7 +312,7 @@ try {
   if (oldOffer.exists) await offerRef.set(oldOffer.data()); else await offerRef.delete();
   console.log("PASS Christmas sold-out rollover, stale-price rejection, regular setup, renewal price and late duplicate review");
   // Annual product entitlements are independent from subscription and launch capacity.
-  const orderWeb = browser(other);
+  const orderWeb = studioClient;
   const capRef = db.doc(`productCapacity/${other}`);
   const orderProduct = (id) => client.doc(orderWeb, `businesses/${other}/products/${id}`);
   await assert.rejects(client.setDoc(client.doc(orderWeb, `productCapacity/${other}`),
