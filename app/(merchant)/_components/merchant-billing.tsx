@@ -5,7 +5,7 @@ import { Check, CreditCard, Download, LockKeyhole, ReceiptText, RefreshCw } from
 import { useEffect, useState } from "react";
 import type { Business } from "@/lib/business";
 import { formatPlanPrice, isPaidPlan, planNames, type PaidPlan, type PaymentKind, type ChristmasOffer } from "@/lib/plans";
-import { capacityTiers, type CapacityTier, type ProductCapacity } from "@/lib/product-capacity";
+import { capacityTiers, MAX_PRODUCTS, type CapacityTier, type ProductCapacity } from "@/lib/product-capacity";
 import { Spinner } from "./brand";
 import { Workspace } from "./workspace";
 import { CustomerCare } from "@/app/_components/customer-care";
@@ -19,7 +19,8 @@ type Payment = {
   paid: number;
   mode?: "test" | "live";
   kind?: PaymentKind;
-  capacity?: CapacityTier;
+  capacity?: number;
+  additive?: boolean;
 };
 
 type Billing = ActivationStatus & {
@@ -50,7 +51,7 @@ function receipt(name: string, payment: Payment) {
     `Reference: ${payment.reference}`,
     `Confirmed: ${date(payment.paid)}`,
     `${payment.capacity ? "Product allowance" : "Subscription"}: ${date(payment.start)} to ${date(payment.end)}`,
-    payment.capacity ? `Capacity: ${payment.capacity} products` : "",
+    payment.capacity ? `${payment.additive ? "Added" : "Previous plan limit"}: ${payment.capacity} products` : "",
     payment.kind === "setup" ? "Payment type: Website setup" : payment.kind === "renewal" ? "Payment type: Annual renewal" : "",
     payment.amountKobo === undefined ? "Payment confirmed manually" : `Amount: ${formatPlanPrice(payment.amountKobo)}`,
     payment.mode === "test" ? "Paystack test transaction" : "",
@@ -69,6 +70,7 @@ function BillingPanel({ user, business }: { user: User; business: Business }) {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
   const [verified, setVerified] = useState(false);
+  const [pack, setPack] = useState<CapacityTier>(10);
   const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
@@ -132,7 +134,7 @@ function BillingPanel({ user, business }: { user: User; business: Business }) {
           Authorization: `Bearer ${await user.getIdToken()}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(capacity ? { action: "initialize-capacity", capacity } : { action: "initialize", plan, displayedAmount: data?.prices[plan] }),
+        body: JSON.stringify(capacity ? { action: "initialize-capacity", capacity, displayedAmount: data?.capacityPrices[capacity] } : { action: "initialize", plan, displayedAmount: data?.prices[plan] }),
       });
       const result = await response.json();
       if (!response.ok) {
@@ -149,7 +151,17 @@ function BillingPanel({ user, business }: { user: User; business: Business }) {
 
   const plan = data && isPaidPlan(data.plan) ? data.plan : null;
   const isRenewal = Boolean(data && plan && data.checkoutTypes[plan] === "renewal");
-  const renewalDate = data?.active ? date(data.paidThrough ?? data.active.end) : null;
+  const due = data?.paidThrough ?? data?.active?.end;
+  const locked = Boolean(data?.active || (due && !data?.expired));
+  const renewalDate = locked && due ? date(due) : null;
+  const sizes = capacityTiers.filter(size => size + (data?.capacity.limit ?? 10) <= MAX_PRODUCTS);
+  const chosen = sizes.includes(pack) ? pack : 10;
+  useEffect(() => {
+    if (!locked || !due) return;
+    const timeout = setTimeout(() => setRefresh(n => n + 1),
+      Math.min(2147483647, due > Date.now() ? due - Date.now() + 250 : 60000));
+    return () => clearTimeout(timeout);
+  }, [due, locked, refresh]);
   const shop = useWebsiteAddress(business.slug);
 
   return (
@@ -208,7 +220,12 @@ function BillingPanel({ user, business }: { user: User; business: Business }) {
             {plan === "eazy-order" && (
               <CustomerCare context="requesting a personal domain for my Eazy Order website" shop={shop} label="Request my own domain" />
             )}
-            {data.launch?.active && data.launch.available === 0 && !data.held ? (
+            {locked && due && !data.held ? (
+              <button type="button" className="merchant-button" disabled>
+                <LockKeyhole size={17} aria-hidden="true" /> Renewal opens {new Intl.DateTimeFormat("en-NG",
+                  {dateStyle:"medium", timeStyle:"short", timeZone:"Africa/Lagos"}).format(due)} WAT
+              </button>
+            ) : data.launch?.active && data.launch.available === 0 && !data.held ? (
               <p className="merchant-notice">The remaining New Year spots are in checkout. Refresh Billing in a few minutes.</p>
             ) : data.ready && plan && !data.held ? (
               <div className="merchant-action-row">
@@ -253,18 +270,21 @@ function BillingPanel({ user, business }: { user: User; business: Business }) {
       {data?.plan === "eazy-order" && <section id="product-capacity" className="merchant-settings-panel">
         <h2>Product capacity</h2>
         <p className="merchant-description">Your plan includes 10 products. Your current allowance is <strong>{data.capacity.limit} products</strong>.
-          {data.capacity.expiresAt && <> Your upgrade expires on {date(data.capacity.expiresAt)}.</>}</p>
-        <p className="merchant-field-hint">Optional annual add-ons, separate from hosting. A higher tier starts a new 12-month term at its full price; renewing the same tier extends it for another year. No automatic charges. Expired extra products stay saved but hidden.</p>
-        <div className="billing-grid">
-          {capacityTiers.map(tier => <div className="merchant-settings-panel billing-card" key={tier}>
-            <h3>{tier} products</h3>
-            <p className="plan-price">{formatPlanPrice(data.capacityPrices[tier])} <small>/ year</small></p>
-            <button type="button" className="merchant-button" disabled={busy || loading || !data.active || !data.ready || data.held || tier < data.capacity.limit}
-              onClick={() => void checkout("eazy-order", tier)}>
-              {tier < data.capacity.limit ? "Higher tier active" : tier === data.capacity.limit ? "Renew capacity" : "Upgrade capacity"}
-            </button>
-          </div>)}
-        </div>
+          {data.capacity.expiresAt && <> Next slot expiry is {date(data.capacity.expiresAt)}.</>}</p>
+        <p className="merchant-field-hint">Each pack lasts 12 months from purchase. When it expires, extra products stay saved but hidden. No automatic charges.</p>
+        {sizes.length ? <div style={{display:"grid", gap:12, maxWidth:440, marginTop:16}}>
+          <label htmlFor="extra-slots"><strong>Extra product slots</strong></label>
+          <select id="extra-slots" value={chosen} disabled={busy || loading}
+            style={{width:"100%", minWidth:0, minHeight:48, fontSize:16, borderRadius:12, padding:10, background:"white", color:"#153e32", border:"1px solid #a2b9ae"}}
+            onChange={event => setPack(Number(event.target.value) as CapacityTier)}>
+            {sizes.map(size => <option key={size} value={size}>+{size} slots · {formatPlanPrice(data.capacityPrices[size])}</option>)}
+          </select>
+          <p>Your limit will increase from <strong>{data.capacity.limit}</strong> to <strong>{data.capacity.limit + chosen} products</strong>.</p>
+          <button type="button" className="merchant-button" disabled={busy || loading || !data.active || !data.ready || data.held}
+            onClick={() => void checkout("eazy-order", chosen)}>
+            Add {chosen} slots · {formatPlanPrice(data.capacityPrices[chosen])}
+          </button>
+        </div> : <p>You’ve reached the maximum of {MAX_PRODUCTS} products.</p>}
         {!data.active && <p className="merchant-field-hint">Activate or renew your website before buying extra product slots.</p>}
       </section>}
       <section className="merchant-settings-panel">
@@ -275,7 +295,7 @@ function BillingPanel({ user, business }: { user: User; business: Business }) {
               <li key={payment.reference}>
                 <span>
                   {date(payment.paid)} · {payment.amountKobo === undefined ? "Manual payment" : formatPlanPrice(payment.amountKobo)}
-                  {payment.capacity && ` · ${payment.capacity} product slots`}
+                  {payment.capacity && ` · ${payment.additive ? "+" : "Previous limit: "}${payment.capacity} product slots`}
                   {payment.kind === "setup" && " · Setup"}
                   {payment.kind === "renewal" && " · Renewal"}
                   {payment.mode === "test" && " · Test"}

@@ -225,14 +225,27 @@ service cloud.firestore {
         && get(businessPath(ownerId)).data.plan in ['eazy-order', 'eazy-plus'];
     }
 
+    function paidBlock(data, n) {
+      return 'blocks' in data
+        ? data.blocks.size() >= n && data.blocks[n - 1] > request.time
+        : data.expiresAt > request.time && (data.limit == 100 ||
+          (data.limit == 50 && n <= 4) ||
+          (data.limit == 20 && (n == 1 || (n == 2 && data.get('mode', '') == 'test'))));
+    }
+
     function canCreateProductSlot(ownerId, productId) {
       let path = /databases/$(database)/documents/productCapacity/$(ownerId);
       return productId.matches('^slot-(0[1-9]|10)$') ||
-        (exists(path) && get(path).data.expiresAt is timestamp
-          && get(path).data.expiresAt > request.time
-          && ((get(path).data.limit in [20, 50, 100] && productId.matches('^slot-(1[1-9]|20)$'))
-            || (get(path).data.limit in [50, 100] && productId.matches('^slot-(2[1-9]|[34][0-9]|50)$'))
-            || (get(path).data.limit == 100 && productId.matches('^slot-(5[1-9]|[6-9][0-9]|100)$'))));
+        (exists(path) && (
+          (productId.matches('^slot-(1[1-9]|20)$') && paidBlock(get(path).data, 1)) ||
+          (productId.matches('^slot-(2[1-9]|30)$') && paidBlock(get(path).data, 2)) ||
+          (productId.matches('^slot-(3[1-9]|40)$') && paidBlock(get(path).data, 3)) ||
+          (productId.matches('^slot-(4[1-9]|50)$') && paidBlock(get(path).data, 4)) ||
+          (productId.matches('^slot-(5[1-9]|60)$') && paidBlock(get(path).data, 5)) ||
+          (productId.matches('^slot-(6[1-9]|70)$') && paidBlock(get(path).data, 6)) ||
+          (productId.matches('^slot-(7[1-9]|80)$') && paidBlock(get(path).data, 7)) ||
+          (productId.matches('^slot-(8[1-9]|90)$') && paidBlock(get(path).data, 8)) ||
+          (productId.matches('^slot-(9[1-9]|100)$') && paidBlock(get(path).data, 9))));
     }
 
     // The owner may see their allowance, but only Admin SDK payment verification writes it.

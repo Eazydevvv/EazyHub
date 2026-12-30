@@ -1,22 +1,43 @@
 // Shared client/server policy. Firestore rules independently enforce these exact slots.
 export const BASE_PRODUCT_LIMIT = 10;
-export const capacityTiers = [20, 50, 100] as const;
+export const MAX_PRODUCTS = 100;
+export const capacityTiers = [10,20,30,40,50,60,70,80,90] as const;
 export type CapacityTier = typeof capacityTiers[number];
-export const capacityPrices: Record<CapacityTier, number> = { 20: 200_000, 50: 500_000, 100: 1_000_000 };
+export const capacityPrices = Object.fromEntries(
+  capacityTiers.map(size => [size, size * 20_000])
+) as Record<CapacityTier, number>;
 
 export type ProductCapacity = { limit: number; expiresAt: number | null };
 export function isCapacityTier(value: unknown): value is CapacityTier {
   return capacityTiers.some(tier => tier === value);
 }
 
-export function currentProductCapacity(value: unknown, now = Date.now()): ProductCapacity {
-  if (value && typeof value === "object" && "limit" in value && "expiresAt" in value && isCapacityTier(value.limit)) {
-    const expiry = value.expiresAt;
-    const end = expiry && typeof expiry === "object" && "toMillis" in expiry &&
-      typeof expiry.toMillis === "function" ? expiry.toMillis() : null;
-    if (typeof end === "number" && Number.isFinite(end) && end > now) return { limit: value.limit, expiresAt: end };
+// One expiry per paid block of ten, longest-lived first. When the last
+// block expires only the highest slots disappear. Products stay stored.
+function millis(value: unknown): number {
+  if (!value || typeof value !== "object" || !("toMillis" in value) || typeof value.toMillis !== "function") return 0;
+  const n = value.toMillis();
+  return Number.isSafeInteger(n) ? n : 0;
+}
+
+export function blockEnds(value: unknown, now: number): number[] {
+  if (!value || typeof value !== "object" || !("limit" in value)) return [];
+  if ("blocks" in value) {
+    if (!Array.isArray(value.blocks) || value.blocks.length > 9) return [];
+    return value.blocks.map(millis).filter(end => end > now).sort((a,b) => b-a);
   }
-  return { limit: BASE_PRODUCT_LIMIT, expiresAt: null };
+  if (!("expiresAt" in value)) return [];
+  const end = millis(value.expiresAt);
+  if (end <= now) return [];
+  // Honour existing paid totals. Correct the old 20-slot sandbox purchase.
+  const count = value.limit === 20 ? ("mode" in value && value.mode === "test" ? 2 : 1)
+    : value.limit === 50 ? 4 : value.limit === 100 ? 9 : 0;
+  return Array<number>(count).fill(end);
+}
+
+export function currentProductCapacity(value: unknown, now = Date.now()): ProductCapacity {
+  const ends = blockEnds(value, now);
+  return {limit: BASE_PRODUCT_LIMIT + ends.length * 10, expiresAt: ends.at(-1) ?? null};
 }
 
 export function productSlot(index: number) {
@@ -31,18 +52,4 @@ export function slotNumber(id: string): number | null {
 export function withinProductCapacity(id: string, limit: number) {
   const number = slotNumber(id);
   return number !== null && number <= limit;
-}
-
-export function nextCapacityPeriod(existing: ProductCapacity, tier: CapacityTier, now: number) {
-  // Higher tiers start a fresh full year. Same-tier renewals preserve remaining time.
-  // Never replace an active higher tier with a lower one.
-  if (existing.limit > tier) return null;
-  const start = existing.limit === tier ? Math.max(now, existing.expiresAt ?? 0) : now;
-  const date = new Date(start);
-  const day = date.getUTCDate();
-  date.setUTCDate(1);
-  date.setUTCFullYear(date.getUTCFullYear() + 1);
-  const last = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
-  date.setUTCDate(Math.min(day, last));
-  return { start, end: date.getTime() };
 }

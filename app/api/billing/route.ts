@@ -72,7 +72,7 @@ export async function POST(request: Request) {
     }
 
     if (body.action === "initialize-capacity" && isCapacityTier(body.capacity) && session.email) {
-      return privateJson({ url: await initializePayment(session.uid, session.email, "eazy-order", body.capacity) });
+      return privateJson({ url: await initializePayment(session.uid, session.email, "eazy-order", body.capacity, typeof body.displayedAmount === "number" ? body.displayedAmount : undefined) });
     }
 
     if (

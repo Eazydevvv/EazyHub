@@ -8,11 +8,11 @@ import { isPaidPlan, paidPlans, planPrice, renewalPlanPrice, renewalPlanPrices, 
 import { callbackOrigin, paymentCredentials as credentials, paymentMode, paystackConfiguration, type PaymentMode as Mode } from "./paystack-config";
 import { moderationHold } from "./activation";
 import { reservePaymentVerification } from "./request-limits";
-import { capacityPrices, currentProductCapacity, isCapacityTier, nextCapacityPeriod, type CapacityTier } from "./product-capacity";
+import { capacityPrices, currentProductCapacity, isCapacityTier, blockEnds, MAX_PRODUCTS, type CapacityTier } from "./product-capacity";
 import { validateWebsite } from "./website";
 
 const referencePattern = /^eazy-[a-f0-9]{32}$/;
-type Intent = { uid: string; plan: PaidPlan; amount: number; email: string; mode: Mode; kind?: PaymentKind; capacity?: CapacityTier; discounted?: boolean; status: "pending" | "paid" | "review" };
+type Intent = { uid: string; plan: PaidPlan; amount: number; email: string; mode: Mode; kind?: PaymentKind; capacity?: CapacityTier | 100; additive?: boolean; discounted?: boolean; status: "pending" | "paid" | "review" };
 export { BillingError } from "./billing-error";
 import { BillingError } from "./billing-error";
 
@@ -107,11 +107,12 @@ export async function initializePayment(uid: string, email: string, plan: PaidPl
       }
       const allowance = await transaction.get(db.doc(`productCapacity/${uid}`));
       const currentCapacity = currentProductCapacity(allowance.data());
-      if (currentCapacity.limit > capacity) throw new BillingError("A higher product allowance is already active.", 409);
+      if (currentCapacity.limit + capacity > MAX_PRODUCTS) throw new BillingError("Choose a smaller pack. The maximum is 100 products.", 409);
+      if (displayedAmount !== capacityPrices[capacity]) throw new BillingError("Pricing has changed. Refresh Billing before paying.", 409);
       if ((limit.get("capacityCheckoutUntil") ?? 0) > Date.now()) {
         throw new BillingError("You already have a product upgrade checkout open. Finish it or retry after 15 minutes.", 409);
       }
-      const created: Intent = { uid, plan, capacity, amount: capacityPrices[capacity],
+      const created: Intent = { uid, plan, capacity, additive: true, amount: capacityPrices[capacity],
         email: email.toLowerCase(), mode, status: "pending" };
       transaction.set(limitRef, { nextAt: Date.now() + 8000,
         capacityCheckoutUntil: Date.now() + 15 * 60_000, capacityReference: reference }, { merge: true });
@@ -126,6 +127,12 @@ export async function initializePayment(uid: string, email: string, plan: PaidPl
       confirmed.push(...history.docs.map((payment) => payment.data()));
     }
     const kind = nextPaymentKind(currentPlan, plan, mode, confirmed);
+    if (kind === "renewal") {
+      const latest = await transaction.get(subscriptionRef.collection("payments").orderBy("expiresAt", "desc").limit(1));
+      if (Math.max(summary.get("payment.expiresAt")?.toMillis() ?? 0, latest.docs[0]?.get("expiresAt")?.toMillis() ?? 0) > Date.now()) {
+        throw new BillingError("Renewal opens when your current hosting expires.", 409);
+      }
+    }
     const isOrderSetup = plan === "eazy-order" && kind === "setup";
     let amount = checkoutAmount(plan, kind);
     let discounted = false;
@@ -191,7 +198,7 @@ export async function completePayment(reference: string, expected?: { uid?: stri
   if (!intent || (expected?.uid && expected.uid !== intent.uid) || (expected?.mode && expected.mode !== intent.mode)) {
     throw new BillingError("Payment could not be found.", 404);
   }
-  if (intent.capacity !== undefined && (!isCapacityTier(intent.capacity) || intent.plan !== "eazy-order")) {
+  if (intent.capacity !== undefined && ((intent.additive ? !isCapacityTier(intent.capacity) : ![20,50,100].includes(intent.capacity)) || intent.plan !== "eazy-order")) {
     throw new BillingError("Payment intent is invalid.", 409);
   }
   // A mode change cannot make a sandbox payment eligible for live activation.
@@ -225,8 +232,13 @@ export async function completePayment(reference: string, expected?: { uid?: stri
       const limitRef = db.doc(`billingLimits/${intent.uid}`);
       const limitDoc = await transaction.get(limitRef);
       const now = Date.now();
-      const period = shop.get("plan") === "eazy-order"
-        ? nextCapacityPeriod(currentProductCapacity(allowance.data(), now), intent.capacity, now) : null;
+      const previous = blockEnds(allowance.data(), now);
+      const current = 10 + previous.length * 10;
+      const total = intent.additive ? current + intent.capacity : intent.capacity;
+      // Legacy open checkouts keep their quoted total and term.
+      const start = !intent.additive && total === current ? Math.max(now, ...previous) : now;
+      const period = shop.get("plan") === "eazy-order" && total >= current && total <= MAX_PRODUCTS
+        ? {start, end: annualExpiry(start)} : null;
       if (limitDoc.get("capacityReference") === reference) {
         transaction.set(limitRef, { capacityCheckoutUntil: 0, capacityReference: FieldValue.delete() }, { merge: true });
       }
@@ -237,10 +249,14 @@ export async function completePayment(reference: string, expected?: { uid?: stri
         return "review";
       }
       const expiry = Timestamp.fromMillis(period.end);
-      transaction.set(capacityRef, { limit: intent.capacity, expiresAt: expiry, mode: intent.mode,
+      const ends = intent.additive
+        ? [...previous, ...Array<number>(intent.capacity / 10).fill(period.end)].sort((a,b) => b-a)
+        : Array<number>((total - 10) / 10).fill(period.end);
+      transaction.set(capacityRef, { limit: total, blocks: ends.map(end => Timestamp.fromMillis(end)),
+        expiresAt: Timestamp.fromMillis(ends[0]), mode: intent.mode,
         updatedAt: FieldValue.serverTimestamp() });
       transaction.create(capacityRef.collection("payments").doc(reference), {
-        reference, capacity: intent.capacity, amountKobo: intent.amount, mode: intent.mode,
+        reference, capacity: intent.capacity, additive: !!intent.additive, amountKobo: intent.amount, mode: intent.mode,
         startsAt: Timestamp.fromMillis(period.start), expiresAt: expiry, confirmedAt: FieldValue.serverTimestamp(),
         confirmedBy: "paystack",
       });
@@ -281,10 +297,12 @@ export async function completePayment(reference: string, expected?: { uid?: stri
     if (setupLimit?.get("setupReference") === reference) {
       transaction.set(setupLimitRef, { setupCheckoutUntil: 0, setupReference: FieldValue.delete() }, { merge: true });
     }
-    if (duplicatedSetup || (isDiscounted && (!state || !confirm(state, intent.uid, reference)))) {
+    const earlyRenewal = !isSetup && Math.max(summary.get("payment.expiresAt")?.toMillis() ?? 0,
+      history.docs[0]?.get("expiresAt")?.toMillis() ?? 0) > Date.now();
+    if (earlyRenewal || duplicatedSetup || (isDiscounted && (!state || !confirm(state, intent.uid, reference)))) {
         transaction.create(chargeRef, { uid: intent.uid, reference, status: "review" });
         transaction.update(intentRef, { status: "review", paidAt: FieldValue.serverTimestamp(),
-          providerChargeId: result.id, reviewReason: "launch_capacity_or_duplicate_setup" });
+          providerChargeId: result.id, reviewReason: earlyRenewal ? "renewal_before_expiry" : "launch_capacity_or_duplicate_setup" });
         return "review";
     }
     if (isDiscounted && state) transaction.set(offerRef, state);
@@ -313,6 +331,11 @@ export async function completePayment(reference: string, expected?: { uid?: stri
       ...(mayPublish && shop.get("status") === "draft" ? { status: "live" } : {}),
     });
     return "paid";
+  }).catch(async (error) => {
+    // Concurrent callback and webhook may race on the same transaction.
+    const status = (await intentRef.get()).get("status");
+    if (status === "paid" || status === "review") return status as "paid" | "review";
+    throw error;
   });
 }
 
@@ -350,7 +373,7 @@ export async function merchantBilling(uid: string, summaryOnly = false) {
       start: record.get("startsAt")?.toMillis() as number, end: record.get("expiresAt")?.toMillis() as number,
       paid: record.get("confirmedAt")?.toMillis() as number, mode: record.get("mode") as Mode | undefined,
       kind: record.get("kind") as PaymentKind | undefined,
-      capacity: record.get("capacity") as CapacityTier | undefined,
+      capacity: record.get("capacity") as number | undefined, additive: record.get("additive") === true,
     })).sort((a, b) => b.paid - a.paid);
     const held = moderationHold(shop, moderation);
     const paidThrough = Math.max(

@@ -1,6 +1,6 @@
 import { CampaignChoice } from "./_components/campaign";
 import { LandingMenu } from "./_components/landing-menu";
-import { capacityPrices, capacityTiers } from "@/lib/product-capacity";
+import { capacityPrices } from "@/lib/product-capacity";
 import { ChristmasBanner, ChristmasOfferProvider, LaunchCountdown } from "./launch-countdown";
 import {
   ArrowDownRight, ArrowRight, ArrowUpRight, Check, ChevronDown, Globe2,
@@ -208,11 +208,11 @@ export default function LandingPage() {
                 <LaunchCountdown landing />
                 <p>Includes your first 12 months of hosting.</p>
                 <ul>
-                  {["Eight business-category starter designs", "10 products included; optional 20, 50 or 100-product upgrades", "Private previews before activation", "Merchant dashboard and sold-out controls", "Shopping cart and WhatsApp ordering", "Business address and social media links", "Your included EazyHub website link", "Optional personal domain setup via Customer Care"].map((feature) => (
+                  {["Eight business-category starter designs", "10 products included, expandable to 100", "Private previews before activation", "Merchant dashboard and sold-out controls", "Shopping cart and WhatsApp ordering", "Business address and social media links", "Your included EazyHub website link", "Optional personal domain setup via Customer Care"].map((feature) => (
                     <li key={feature}><Check aria-hidden="true" size={17} /> {feature}</li>
                   ))}
                 </ul>
-                <p>Optional capacity upgrades: {capacityTiers.map(tier => `${tier} products · ${formatPlanPrice(capacityPrices[tier])}/year`).join("  |  ")}.</p>
+                <p>Add 10 more products for {formatPlanPrice(capacityPrices[10])} per year. Choose how many packs you need.</p>
                 <p><strong>{formatPlanPrice(renewalPlanPrice("eazy-order"))}/year</strong> for hosting renewal after the first year. Domain charges are separate.</p>
                 <Link href="/signup" className="landing-button landing-button-light">Build your shop <ArrowRight aria-hidden="true" size={18} /></Link>
               </article>

@@ -47,7 +47,7 @@ function fakeFetch(url, init) {
   assert.equal(init.headers.Authorization, `Bearer ${testSecret}`);
   if (link.pathname.endsWith("/initialize")) {
     const data = JSON.parse(init.body);
-    if (data.metadata.capacity) assert.equal(data.amount, { 20: 200_000, 50: 500_000, 100: 1_000_000 }[data.metadata.capacity]);
+    if (data.metadata.capacity) assert.equal(data.amount, data.metadata.capacity * 20_000);
     else assert.ok((data.metadata.plan === "eazy-plus" ? [3_500_000, 1_200_000] : [1_000_000, 1_500_000, 600_000]).includes(data.amount));
     assert.equal(data.currency, "NGN");
     const id = ++providerId;
@@ -246,10 +246,18 @@ try {
   assert.equal((await publicStore.findPublishedShop(slug)).site.pages.length, 6);
   assert.equal((await db.doc(`businessApprovals/${uid}`).get()).exists, false);
   await db.doc(`billingLimits/${uid}`).delete();
+  async function expireHosting(owner) {
+    const ref = db.doc(`businessSubscriptions/${owner}`);
+    const window = { startsAt: Timestamp.fromMillis(Date.now()-86400000), expiresAt: Timestamp.fromMillis(Date.now()-1000) };
+    await ref.update({"payment.startsAt":window.startsAt,"payment.expiresAt":window.expiresAt});
+    for(const doc of (await ref.collection("payments").get()).docs) await doc.ref.update(window);
+  }
+  assert.equal((await routes.POST(request("/api/billing", {action:"initialize",plan:"eazy-plus"}, uid))).status,409);
+  await expireHosting(uid);
   const renewal = await routes.POST(request("/api/billing", { action: "initialize", plan: "eazy-plus" }, uid));
   const renewedReference = new URL((await renewal.json()).url).pathname.slice(1);
   await routes.POST(request("/api/billing", { action: "verify", reference: renewedReference }, uid));
-  assert.equal((await subscription.get()).get("payment.startsAt").toMillis(), firstExpiry);
+  assert.ok((await subscription.get()).get("payment.startsAt").toMillis() < firstExpiry);
   const orderShop = db.doc(`businesses/${other}`);
   const order = await routes.POST(request("/api/billing", { action: "initialize", plan: "eazy-order" }, other));
   assert.equal(order.status, 200);
@@ -257,6 +265,8 @@ try {
   assert.equal((await routes.POST(request("/api/billing", { action: "verify", reference: orderReference }, other))).status, 200);
   assert.equal((await orderShop.get()).get("status"), "live");
   await db.doc(`billingLimits/${other}`).delete();
+  assert.equal((await routes.POST(request("/api/billing",{action:"initialize",plan:"eazy-order"},other))).status,409);
+  await expireHosting(other);
   const paused = await routes.POST(request("/api/billing", { action: "initialize", plan: "eazy-order" }, other));
   const pausedReference = new URL((await paused.json()).url).pathname.slice(1);
   await orderShop.update({ status: "paused" });
@@ -270,6 +280,7 @@ try {
   for (const state of ["flagged", "blocked"]) {
     const hold = client.doc(founderWeb, `businessModeration/${other}`);
     await db.doc(`billingLimits/${other}`).delete();
+    await expireHosting(other);
     const attempt = await routes.POST(request("/api/billing", { action: "initialize", plan: "eazy-order" }, other));
     const heldReference = new URL((await attempt.json()).url).pathname.slice(1);
     await client.setDoc(hold, { state, updatedBy: "fixture-founder", updatedAt: client.serverTimestamp() });
@@ -370,12 +381,12 @@ try {
   const orderSub = db.doc(`businessSubscriptions/${other}`);
   const previousEnd = (await orderSub.get()).get("payment.expiresAt").toMillis();
   const countBefore = (await orderSub.collection("payments").get()).size;
-  const startCapacity = () => routes.POST(request("/api/billing", { action: "initialize-capacity", capacity: 20, amount: 1 }, other));
+  const startCapacity = () => routes.POST(request("/api/billing", { action: "initialize-capacity", capacity: 20, displayedAmount: 400_000, amount: 1 }, other));
   const attemptsCapacity = await Promise.all([startCapacity(), startCapacity()]);
   assert.equal(attemptsCapacity.filter(r => r.status === 200).length, 1);
   const capCheckout = attemptsCapacity.find(r => r.status === 200);
   const capReference = new URL((await capCheckout.json()).url).pathname.slice(1);
-  assert.equal(drafts.get(capReference).amount, 200_000);
+  assert.equal(drafts.get(capReference).amount, 400_000);
   assert.equal((await capRef.get()).exists, false);
   assert.equal((await routes.POST(request("/api/billing", { action: "verify", reference: capReference }, uid))).status, 404);
   tampered = true;
@@ -384,20 +395,36 @@ try {
   tampered = false;
   const verifyCap = () => routes.POST(request("/api/billing", { action: "verify", reference: capReference }, other));
   assert.deepEqual((await Promise.all([verifyCap(), verifyCap()])).map(r => r.status), [200, 200]);
-  assert.equal((await capRef.get()).get("limit"), 20);
+  assert.equal((await capRef.get()).get("limit"), 30);
   assert.equal((await capRef.collection("payments").get()).size, 1);
   assert.equal((await orderSub.get()).get("payment.expiresAt").toMillis(), previousEnd);
   assert.equal((await orderSub.collection("payments").get()).size, countBefore);
-  await client.setDoc(orderProduct("slot-11"), product);
+  await client.setDoc(orderProduct("slot-30"), product);
   await client.setDoc(orderProduct("slot-20"), product);
-  for (const invalid of ["slot-21", "slot-020", "slot-100", "other-id"]) {
+  for (const invalid of ["slot-31", "slot-020", "slot-100", "other-id"]) {
     await assert.rejects(client.setDoc(orderProduct(invalid), product), { code: "permission-denied" });
   }
   assert.equal((await publicStore.findPublishedShop(`${slug}-other`)).products.length, 2);
   const capacityBilling = await (await routes.GET(request("/api/billing", undefined, other))).json();
-  assert.equal(capacityBilling.capacity.limit, 20);
+  assert.equal(capacityBilling.capacity.limit, 30);
   assert.ok(capacityBilling.payments.some(p => p.reference === capReference && p.capacity === 20));
-  await capRef.update({ expiresAt: Timestamp.fromMillis(Date.now() - 1) });
+  await db.doc(`billingLimits/${other}`).delete();
+  const add = (capacity,displayedAmount) => routes.POST(request("/api/billing",{action:"initialize-capacity",capacity,displayedAmount},other));
+  assert.equal((await add(20,200_000)).status,409);
+  assert.equal((await add(80,1600_000)).status,409);
+  const extra = await add(10,200_000);
+  const extraRef = new URL((await extra.json()).url).pathname.slice(1);
+  await routes.POST(request("/api/billing",{action:"verify",reference:extraRef},other));
+  assert.equal((await capRef.get()).get("limit"),40);
+  const past = Timestamp.fromMillis(Date.now()-1000);
+  const future = Timestamp.fromMillis(Date.now()+1e8);
+  await capRef.update({blocks:[future,past,past]});
+  assert.equal((await (await routes.GET(request("/api/billing",undefined,other))).json()).capacity.limit,20);
+  await assert.rejects(client.setDoc(orderProduct("slot-21"),product),{code:"permission-denied"});
+  await capRef.set({limit:20,mode:"test",expiresAt:future});
+  assert.equal((await (await routes.GET(request("/api/billing",undefined,other))).json()).capacity.limit,30);
+  await client.setDoc(orderProduct("slot-29"),product);
+  await capRef.update({ expiresAt: past });
   assert.equal((await publicStore.findPublishedShop(`${slug}-other`)).products.length, 0);
   assert.equal((await client.getDocFromServer(orderProduct("slot-20"))).exists(), true);
   await assert.rejects(client.setDoc(orderProduct("slot-12"), product), { code: "permission-denied" });
