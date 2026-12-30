@@ -147,7 +147,7 @@ export async function initializePayment(uid: string, email: string, plan: PaidPl
       }
       if (discounted) {
         const result = reserve(state, uid, reference, now);
-        if (result !== "reserved") throw new BillingError("The last Christmas spots are in checkout. Try again shortly.", 409);
+        if (result !== "reserved") throw new BillingError("The last New Year spots are in checkout. Try again shortly.", 409);
         transaction.set(ref, state);
       }
     }

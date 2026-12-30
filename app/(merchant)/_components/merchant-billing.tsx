@@ -176,7 +176,7 @@ function BillingPanel({ user, business }: { user: User; business: Business }) {
 
             {plan && (
               <>
-                {data.launch?.active && !isRenewal && <p className="merchant-notice">🎄 Christmas offer · Save {formatPlanPrice(data.launch.regularPrice - data.launch.price)} on setup.</p>}
+                {data.launch?.active && !isRenewal && <p className="merchant-notice">New Year offer · Save {formatPlanPrice(data.launch.regularPrice - data.launch.price)} on setup.</p>}
                 <p className="plan-price">
                   {data.launch?.active && !isRenewal && <del style={{ fontSize: ".75em", marginInlineEnd: ".5rem", opacity: .7 }}>{formatPlanPrice(data.launch.regularPrice)}</del>}
                   {formatPlanPrice(data.prices[plan])}{" "}
@@ -209,7 +209,7 @@ function BillingPanel({ user, business }: { user: User; business: Business }) {
               <CustomerCare context="requesting a personal domain for my Eazy Order website" shop={shop} label="Request my own domain" />
             )}
             {data.launch?.active && data.launch.available === 0 && !data.held ? (
-              <p className="merchant-notice">The remaining Christmas spots are in checkout. Refresh Billing in a few minutes.</p>
+              <p className="merchant-notice">The remaining New Year spots are in checkout. Refresh Billing in a few minutes.</p>
             ) : data.ready && plan && !data.held ? (
               <div className="merchant-action-row">
                 <button type="button" disabled={busy || loading} className="merchant-button" onClick={() => void checkout(plan)}>

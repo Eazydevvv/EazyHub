@@ -390,3 +390,7 @@
  .landing .landing-button svg { transition:transform .2s ease }
  .landing .landing-button:hover svg { transform:translateX(3px) }
 }
+
+.eh-measure {display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;max-width:66rem;margin:1rem auto;padding:1rem 5%;color:#214338;background:#eff5ef;font-size:.86rem;border-radius:1rem}
+.eh-measure span{flex:1 1 23rem}
+.eh-measure button{padding:.5rem 1.15rem;border:1px solid currentColor;border-radius:2rem;min-height:44px;font:inherit;font-weight:650;cursor:pointer}

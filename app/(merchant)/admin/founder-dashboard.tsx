@@ -1,5 +1,6 @@
 "use client";
 
+import { LaunchReport } from "./launch-report";
 import type { User } from "firebase/auth";
 import { ArrowLeft, ArrowRight, Check, Clock3, ExternalLink, Eye, Globe2, Pause, Search, Store, Wallet } from "lucide-react";
 import Link from "next/link";
@@ -322,6 +323,7 @@ function FounderBusinesses({ user }: { user: User }) {
           <h1>Businesses</h1>
           <p className="merchant-description"><Clock3 className="inline" size={17} aria-hidden="true" /> Review shops, manage publishing and record subscriptions.</p>
         </header>
+        <LaunchReport key={user.uid} user={user} />
         {failed ? <RetryNotice message="Couldn’t load businesses. Check that the latest founder rules are published." />
           : records ? <BusinessList user={user} records={records} />
             : <LoadingCards label="Loading businesses" />}

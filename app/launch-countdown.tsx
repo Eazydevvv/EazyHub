@@ -41,10 +41,10 @@ export function ChristmasOfferProvider({ children }: { children: ReactNode }) {
 export function ChristmasBanner() {
   const { count } = useContext(OfferContext);
   if (!count?.active) return null;
-  return <aside className="christmas-banner" aria-label="Christmas launch offer">
+  return <aside className="christmas-banner" aria-label="New Year launch offer">
     <div className="landing-wrap christmas-banner-inner">
       <Gift size={21} aria-hidden="true" />
-      <p><strong>Christmas launch offer</strong> · Your online shop for {formatPlanPrice(CHRISTMAS_OFFER_PRICE)}. <span>{count.mode === "test" ? "Test · " : ""}{count.remaining} of {count.limit} spots left.</span></p>
+      <p><strong>New Year launch offer</strong> · Your online shop for {formatPlanPrice(CHRISTMAS_OFFER_PRICE)}. <span>{count.mode === "test" ? "Test · " : ""}{count.remaining} of {count.limit} spots left.</span></p>
       <a href="#pricing">See offer <ArrowRight size={16} aria-hidden="true" /></a>
     </div>
   </aside>;
@@ -53,11 +53,11 @@ export function ChristmasBanner() {
 export function LaunchCountdown({ landing = false }: { landing?: boolean }) {
   const { count, loading } = useContext(OfferContext);
   if (loading) return <span role="status" className="offer-pending">Checking setup price…</span>;
-  if (!count) return <span role="status" className="offer-fallback">Regular setup {formatPlanPrice(ORDER_REGULAR_PRICE)}. Check Billing for availability of the {formatPlanPrice(CHRISTMAS_OFFER_PRICE)} Christmas offer.</span>;
+  if (!count) return <span role="status" className="offer-fallback">Regular setup {formatPlanPrice(ORDER_REGULAR_PRICE)}. Check Billing for availability of the {formatPlanPrice(CHRISTMAS_OFFER_PRICE)} New Year offer.</span>;
   const showOffer = count.active;
   const price = count.price;
   return <span className={landing ? "christmas-price" : "plan-christmas-price"} aria-live="polite">
-    {showOffer && <strong className="christmas-offer-tag"><Sparkles size={15} aria-hidden="true" /> Christmas offer · Save {formatPlanPrice(ORDER_REGULAR_PRICE - CHRISTMAS_OFFER_PRICE)}</strong>}
+    {showOffer && <strong className="christmas-offer-tag"><Sparkles size={15} aria-hidden="true" /> New Year offer · Save {formatPlanPrice(ORDER_REGULAR_PRICE - CHRISTMAS_OFFER_PRICE)}</strong>}
     <span className={landing ? "landing-plan-price" : "plan-price"}>
       {showOffer && <del>{formatPlanPrice(ORDER_REGULAR_PRICE)}</del>}
       {formatPlanPrice(price)} <small>setup</small>
@@ -66,7 +66,7 @@ export function LaunchCountdown({ landing = false }: { landing?: boolean }) {
       <span className="christmas-deadline">For the first {EAZY_ORDER_LAUNCH_LIMIT} paid setups. Regular pricing starts when all places sell out.</span>
       <span className="christmas-progress">
         <strong>{count.mode === "test" ? "Test mode · " : ""}{count.remaining} of {count.limit} offer spots left</strong>
-        <progress aria-label="Christmas offer places claimed" max={count.limit} value={count.limit - count.remaining} />
+        <progress aria-label="New Year offer places claimed" max={count.limit} value={count.limit - count.remaining} />
         {!count.available && <small>Remaining spots are in checkout. Refresh shortly.</small>}
       </span>
     </>}

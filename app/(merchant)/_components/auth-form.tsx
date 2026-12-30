@@ -1,5 +1,6 @@
 "use client";
 
+import { recordSignup } from "@/app/_components/campaign";
 import {
   createUserWithEmailAndPassword,
   sendPasswordResetEmail,
@@ -157,6 +158,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
           ? profileToRetry
           : (await createUserWithEmailAndPassword(auth, email, password)).user;
         setCreatedUserId(user.uid);
+        void recordSignup(user);
 
         try {
           await updateProfile(user, { displayName: fullName });

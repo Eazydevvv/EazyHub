@@ -74,7 +74,7 @@ function load(file) {
     if (name === "openai") return FakeOpenAI;
     if (name.endsWith("firebase-admin") && name !== "firebase-admin") return {
       adminFirestore: () => db,
-      founderAuth: () => ({ verifyIdToken: async (token) => ({ uid: token, email: `${token}@example.test`, founder: token === "fixture-founder" }) }),
+      founderAuth: () => ({ listUsers: async () => ({users:[{},{}]}), getUser: async () => ({metadata:{creationTime:new Date().toISOString()}}), verifyIdToken: async (token) => ({ uid: token, email: `${token}@example.test`, founder: token === "fixture-founder" }) }),
     };
     if (name.startsWith("@/")) return load(`${name.slice(2)}.ts`);
     if (name.startsWith(".")) return load(resolve(dirname(absolute), `${name}.ts`));
@@ -108,6 +108,33 @@ function browser(owner, founder = false) {
 }
 
 try {
+  const visits = load("app/api/launch-visit/route.ts");
+  const report = load("app/api/admin/metrics/route.ts");
+  const entry = { id:"abc1".repeat(8),consent:true,source:"instagram",action:"visit" };
+  const headers = {origin:"http://localhost:4000","sec-fetch-site":"same-origin"};
+  assert.equal((await report.GET(request("/api/admin/metrics"))).status,401);
+  assert.equal((await report.GET(request("/api/admin/metrics",undefined,other))).status,403);
+  assert.equal((await visits.POST(request("/api/launch-visit",entry))).status,403);
+  for (const action of ["visit","visit","signup","signup"]) {
+    assert.equal((await visits.POST(request("/api/launch-visit",{...entry,action},uid,headers))).status,204);
+  }
+  const rows = await (await report.GET(request("/api/admin/metrics",undefined,"fixture-founder"))).json();
+  assert.equal(rows.rows[0].visitors,1);
+  assert.equal(rows.rows[0].registrations,1);
+  assert.equal(rows.accounts,2);
+  assert.equal(rows.gross,0);
+  assert.equal(rows.available,100);
+  const stats=load("lib/launch-metrics.ts").totals("test",[
+    {uid,amount:1000000,status:"paid",mode:"test"},
+    {uid,amount:600000,status:"paid",mode:"test"},
+    {uid,amount:700000,status:"paid",mode:"live"},
+    {uid,amount:700000,status:"review",mode:"test"},
+  ],new Map([[uid,"instagram"]]),{instagram:1},new Set([uid,other]),new Set());
+  assert.equal(stats.gross,1600000);
+  assert.equal(stats.buyers,1);
+  assert.equal(stats.unpaid,1);
+  assert.equal(stats.rows[0].paid,1);
+  console.log("PASS campaign deduplication, founder-only report, revenue and mode isolation");
   const shop = db.doc(`businesses/${uid}`);
   const subscription = db.doc(`businessSubscriptions/${uid}`);
   await shop.set(business(uid, slug, "eazy-plus"));

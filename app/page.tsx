@@ -1,3 +1,4 @@
+import { CampaignChoice } from "./_components/campaign";
 import { LandingMenu } from "./_components/landing-menu";
 import { capacityPrices, capacityTiers } from "@/lib/product-capacity";
 import { ChristmasBanner, ChristmasOfferProvider, LaunchCountdown } from "./launch-countdown";
@@ -112,6 +113,7 @@ export default function LandingPage() {
           </div>
           <StorefrontPreview />
         </section>
+        <CampaignChoice />
 
         <section id="how-it-works" className="landing-band landing-work" aria-labelledby="work-title">
           <div className="landing-wrap">
