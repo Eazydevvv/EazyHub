@@ -1,4 +1,5 @@
 "use client";
+import {PaymentSettings} from "../../_orders/settings";
 
 import type { User } from "firebase/auth";
 import { sendPasswordResetEmail } from "firebase/auth";
@@ -26,7 +27,7 @@ function AccountPanel({ user }: { user: User }) {
   }
 
   return <main className="merchant-dashboard">
-    <header className="merchant-dashboard-intro"><h1>Account Settings</h1><p className="merchant-description">Manage how you sign in to EazyHub.</p></header>
+    <header className="merchant-dashboard-intro"><h1>Account Settings</h1><p className="merchant-description">Manage your profile, payments and delivery.</p></header>
     <section className="merchant-settings-panel account-settings">
       <div className="merchant-inline-icon"><UserRound size={21} aria-hidden="true" /><h2>Your profile</h2></div>
       <dl><dt>Name</dt><dd>{user.displayName || "Name unavailable"}</dd><dt>Sign-in email</dt><dd>{user.email || "Email unavailable"}</dd></dl>
@@ -35,6 +36,7 @@ function AccountPanel({ user }: { user: User }) {
       </button>
       {message && <p role="status">{message}</p>}
     </section>
+    <PaymentSettings user={user}/>
   </main>;
 }
 

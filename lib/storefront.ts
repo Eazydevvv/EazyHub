@@ -10,6 +10,7 @@ export type StorefrontProduct = Pick<Product, "id" | "name" | "description" | "p
 };
 
 export type StorefrontShop = {
+  checkout?: import("./orders").Choices;
   name: string;
   category?: BusinessCategory;
   description: string;

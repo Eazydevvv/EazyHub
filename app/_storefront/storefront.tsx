@@ -1,6 +1,7 @@
 "use client";
 
 import { Image as ImageIcon, MessageCircle, Minus, Plus, Search, ShoppingBag, X } from "lucide-react";
+import { Checkout } from "../_orders/checkout";
 import { StoreContact } from "./store-contact";
 import Image from "next/image";
 import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
@@ -97,7 +98,8 @@ function ProductCard({ product, selectedSize, featured, onSize, onAdd }: {
   );
 }
 
-function Bag({ open, close, items, change, remove, checkout, checkoutEnabled, preview }: {
+function Bag({ options, open, close, items, change, remove, checkout, checkoutEnabled, preview }: {
+  options?: StorefrontShop["checkout"];
   open: boolean;
   close: () => void;
   items: OrderItem[];
@@ -107,6 +109,7 @@ function Bag({ open, close, items, change, remove, checkout, checkoutEnabled, pr
   checkoutEnabled: boolean;
   preview: boolean;
 }) {
+  const [ordering,setOrdering]=useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = drawer.current;
@@ -125,6 +128,7 @@ function Bag({ open, close, items, change, remove, checkout, checkoutEnabled, pr
           <div><h2>Your bag</h2><p>{quantity} {quantity === 1 ? "item" : "items"}</p></div>
           <button className="shop-icon-button" type="button" onClick={close} aria-label="Close shopping bag"><X aria-hidden="true" size={22} /></button>
         </header>
+        {ordering && options ? <Checkout items={items} options={options} back={()=>setOrdering(false)}/> : <>
         <div className="shop-bag-items">
           {items.length ? (
             <ul>
@@ -161,13 +165,14 @@ function Bag({ open, close, items, change, remove, checkout, checkoutEnabled, pr
         {items.length > 0 && (
           <footer>
             <p className="shop-bag-total" aria-live="polite"><span>Total</span><strong>{formatNaira(total)}</strong></p>
+            {options && <button type="button" className="shop-primary" onClick={()=>setOrdering(true)}>Checkout · delivery &amp; pickup</button>}
             {checkoutEnabled ? (
-              <button className="shop-primary" onClick={checkout} type="button">
-                <MessageCircle size={18} aria-hidden="true" /> Order on WhatsApp
+              <button className={options?"eh-chat":"shop-primary"} onClick={checkout} type="button">
+                <MessageCircle size={18} aria-hidden="true" /> {options?"Quick order on WhatsApp":"Order on WhatsApp"}
               </button>
             ) : <p>{preview ? "Checkout is disabled in preview." : "WhatsApp ordering is unavailable for this shop."}</p>}
           </footer>
-        )}
+        )}</>}
       </div>
     </dialog>
   );
@@ -396,7 +401,7 @@ export function Storefront({ shop, products, preview = false, catalog }: {
         <small>{editorial ? "© 2026 MÉRA STUDIO. ALL RIGHTS RESERVED." : "Powered by EazyHub"}</small>
       </footer></>}
 
-      <Bag open={cartOpen} close={() => setCartOpen(false)} items={items} change={change} remove={remove}
+      <Bag key={String(cartOpen)} options={preview?undefined:shop.checkout} open={cartOpen} close={() => setCartOpen(false)} items={items} change={change} remove={remove}
         checkout={checkout} checkoutEnabled={!preview && Boolean(chat)} preview={preview} />
     </div>
   );

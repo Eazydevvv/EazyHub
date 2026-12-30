@@ -1,5 +1,7 @@
 "use client";
 
+import type { Business } from "@/lib/business";
+import dynamic from "next/dynamic";
 import type { User } from "firebase/auth";
 import { Image as ImageIcon, Package, Pencil, Plus, Save, Search, Trash2 } from "lucide-react";
 import Image from "next/image";
@@ -163,7 +165,9 @@ function ConfirmDelete({ user, product, onClose }: { user: User; product: Produc
   );
 }
 
-function ProductManager({ user, uploadsEnabled, magicAvailable }: { user: User; uploadsEnabled: boolean; magicAvailable: boolean }) {
+const Flyer=dynamic(()=>import("@/app/_orders/flyer"),{ssr:false});
+function ProductManager({ user, business, uploadsEnabled, magicAvailable }: { user: User; business:Business; uploadsEnabled: boolean; magicAvailable: boolean }) {
+  const [fly,setFly]=useState<Product>();
   const catalog = useProducts(user.uid);
   const capacity = useProductCapacity(user.uid);
   const [search, setSearch] = useState("");
@@ -227,6 +231,7 @@ function ProductManager({ user, uploadsEnabled, magicAvailable }: { user: User; 
                     <p className="merchant-field-hint">{product.category}</p>
                     <h2>{product.name}</h2>
                     <p>{formatNaira(product.priceKobo)} · {!withinProductCapacity(product.id, capacity.limit) ? "Hidden · outside allowance" : product.available ? "Available" : "Sold out"}</p>
+                    {product.available && withinProductCapacity(product.id,capacity.limit)&&<button className="merchant-logout" style={{minHeight:44}} onClick={()=>setFly(product)}><ImageIcon size={16}/> Create flyer</button>}
                     <div className="merchant-dialog-actions">
                       <button type="button" className="merchant-logout" onClick={() => setEditing(product)}
                         aria-label={`Edit ${product.name}`}><Pencil size={16} aria-hidden="true" /> Edit</button>
@@ -243,11 +248,12 @@ function ProductManager({ user, uploadsEnabled, magicAvailable }: { user: User; 
       {editing !== undefined && (
         <ProductEditor user={user} product={editing} uploadsEnabled={uploadsEnabled} magicAvailable={magicAvailable} onClose={() => setEditing(undefined)} />
       )}
+      {fly && <Flyer business={business} product={fly} onClose={()=>setFly(undefined)}/>}
       {deleting && <ConfirmDelete user={user} product={deleting} onClose={() => setDeleting(undefined)} />}
     </main>
   );
 }
 
 export function MerchantProducts({ uploadsEnabled, magicAvailable }: { uploadsEnabled: boolean; magicAvailable: boolean }) {
-  return <Workspace>{(user) => <ProductManager user={user} uploadsEnabled={uploadsEnabled} magicAvailable={magicAvailable} />}</Workspace>;
+  return <Workspace>{(user,business) => <ProductManager business={business} user={user} uploadsEnabled={uploadsEnabled} magicAvailable={magicAvailable} />}</Workspace>;
 }

@@ -250,7 +250,7 @@
  .merchant .merchant-workspace-nav .workspace-utilities {flex-direction:row;align-items:center;justify-content:end;gap:.4rem}
  .merchant .workspace-utilities .merchant-logout {font-size:.79rem;padding:.55rem .65rem;gap:.3rem}
  .merchant .merchant-workspace .merchant-workspace-nav {padding:.75rem clamp(.5rem,3vw,1.1rem);gap:.7rem;align-items:center}
- .merchant .merchant-workspace .merchant-workspace-nav nav {grid-template-columns:repeat(5,minmax(0,1fr));gap:.2rem;padding:0}
+ .merchant .merchant-workspace .merchant-workspace-nav nav {grid-template-columns:repeat(6,minmax(0,1fr));gap:.2rem;padding:0}
  .merchant .merchant-workspace .merchant-workspace-nav nav a {flex-direction:column;justify-content:center;align-items:center;padding:.6rem .05rem;gap:.3rem;line-height:1.25;white-space:normal;text-align:center;font-size:clamp(.61rem,2.65vw,.8rem);letter-spacing:-.02em}
  .merchant .merchant-workspace .merchant-workspace-nav nav a svg {width:1.18rem;height:1.18rem}
  .merchant .merchant-workspace-nav .merchant-brand {font-size:clamp(1.32rem,6vw,1.75rem)}
@@ -267,3 +267,5 @@
  .merchant .merchant-button:active:not(:disabled){transform:scale(.98)}
 }
 @media(forced-colors:active){.merchant .studio-toggle input {appearance:auto}}
+
+@media(max-width:31rem){.merchant .merchant-workspace .merchant-workspace-nav nav{grid-template-columns:repeat(3,minmax(0,1fr))}.merchant .merchant-workspace .merchant-workspace-nav nav a{flex-direction:row;min-height:44px;font-size:.74rem;padding:.25rem}.merchant .merchant-workspace .merchant-workspace-nav nav a svg{width:15px;height:15px}}

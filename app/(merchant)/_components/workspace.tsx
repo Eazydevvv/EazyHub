@@ -1,7 +1,7 @@
 "use client";
 
 import type { User } from "firebase/auth";
-import { CreditCard, Globe2, LayoutDashboard, Package, Settings2 } from "lucide-react";
+import { CreditCard, ClipboardList, Globe2, LayoutDashboard, Package, Settings2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -16,6 +16,7 @@ const destinations = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/dashboard/website", label: "My Website", icon: Globe2 },
   { href: "/dashboard/products", label: "Products", icon: Package },
+  { href: "/dashboard/orders", label: "Orders", icon: ClipboardList },
   { href: "/dashboard/billing", label: "Billing", icon: CreditCard },
   { href: "/dashboard/account", label: "Account", icon: Settings2 },
 ];
