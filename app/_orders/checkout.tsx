@@ -46,7 +46,7 @@ export function Checkout({items,options,back}:{items:OrderItem[];options:Choices
     <div className="tint"><div className="pair">Products <b>{formatNaira(subtotal)}</b></div>
       <div className="pair">Delivery <b>{delivery===null?(zone?"To be confirmed":"Choose above"):formatNaira(delivery)}</b></div>
       <div className="pair sum">{delivery===null?"Before delivery":"Total"} <b>{formatNaira(subtotal+(delivery??0))}</b></div></div>
-    <small>Your details go to this seller to fulfil your order. Wait for confirmation before paying. EazyHub does not hold your money.</small>
+    <small>EazyHub stores your order and shares your details with the seller for fulfilment. Keep the tracking link private. Anyone with it can view the order and your name on the paid receipt. Pay the seller directly only after confirmation. Never enter a PIN or OTP here.</small>
     {error&&<div role="alert">{error}</div>}
     <button className="solid" disabled={busy}>{busy?"Placing order…":"Place order"} <ArrowRight size={17}/></button>
   </form>

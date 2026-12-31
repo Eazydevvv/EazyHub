@@ -3,7 +3,7 @@ import type { PublicBusinessContact } from "./contact";
 import type { ShopDesign } from "./shop-design";
 import type { ShopImage } from "./shop-image";
 
-export const SHOP_DOMAIN = "eazyhub.ng";
+export const SHOP_DOMAIN = "www.geteazyhub.com.ng";
 export const DEFAULT_BRAND_COLOUR = "#235640";
 
 export const businessCategories = {

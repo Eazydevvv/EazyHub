@@ -19,7 +19,7 @@ function origin() {
         return url.origin;
     } catch { /* Ignore malformed configuration. */ }
   }
-  return process.env.NODE_ENV === "development" ? "http://localhost:3000" : "https://eazy-hub-3k6r.vercel.app";
+  return process.env.NODE_ENV === "development" ? "http://localhost:3000" : "https://www.geteazyhub.com.ng";
 }
 
 function image(asset: ShopImage, transform: string) {

@@ -92,7 +92,11 @@ try {
   assert.equal((await list(other)).rows.length,0);
   const get=async()=>(await api("track",{id})).json();
   assert.equal((await get()).bank,null);
-  assert.equal((await get()).phone,"");
+  await db.doc("storeOrders/"+id).update({internalComment:"seller only"});
+  const visible=await get();
+  for(const key of ["phone","address","note","customer"]) assert.equal(visible[key],"");
+  assert.equal("internalComment" in visible,false);
+  assert.equal("owner" in visible,false);
   assert.equal((await api("confirm",{id},other)).status,404);
   assert.equal((await api("confirm",{id},uid)).status,200);
   assert.equal((await get()).bank.number,bank.number);

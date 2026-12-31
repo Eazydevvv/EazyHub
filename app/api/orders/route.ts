@@ -38,7 +38,12 @@ function orderId(id:unknown){
 }
 function publicView(o:Sale){
   // Private link holders need the receipt, never the buyer's contact details or private notes.
-  return {...o,phone:"",address:"",note:"",bank:o.stage==="Confirmed"&&!o.paid?o.bank:null};
+  const {id,ref,store,seller,slug,created,zone,fee,subtotal,method,stage,paid,reported}=o;
+  const bank=stage==="Confirmed" && method==="Transfer" && !paid && o.bank
+    ? {name:o.bank.name,holder:o.bank.holder,number:o.bank.number} : null;
+  const lines=o.lines.map(({id,name,quantity,price,size})=>({id,name,quantity,price,size}));
+  return {id,ref,store,seller,slug,created,zone,fee,subtotal,method,stage,paid,reported,bank,lines,
+    customer:paid?o.customer:"",phone:"",address:"",note:""} satisfies Sale;
 }
 async function place(b:Body){
   const db=adminFirestore();
