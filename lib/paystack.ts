@@ -11,6 +11,7 @@ import { reservePaymentVerification } from "./request-limits";
 import { capacityPrices, currentProductCapacity, isCapacityTier, blockEnds, MAX_PRODUCTS, type CapacityTier } from "./product-capacity";
 import { validateWebsite } from "./website";
 
+import {account,notice,amountText,schedulePush} from "./alerts";
 const referencePattern = /^eazy-[a-f0-9]{32}$/;
 type Intent = { uid: string; plan: PaidPlan; amount: number; email: string; mode: Mode; kind?: PaymentKind; capacity?: CapacityTier | 100; additive?: boolean; discounted?: boolean; status: "pending" | "paid" | "review" };
 export { BillingError } from "./billing-error";
@@ -217,6 +218,7 @@ export async function completePayment(reference: string, expected?: { uid?: stri
     || !record(result.customer) || typeof result.customer.email !== "string" || result.customer.email.toLowerCase() !== intent.email) {
     throw new BillingError("Payment details did not match the original checkout.", 409);
   }
+  schedulePush();
   return db.runTransaction(async (transaction) => {
     const current = await transaction.get(intentRef);
     if (current.get("status") === "paid") return "paid";
@@ -255,6 +257,7 @@ export async function completePayment(reference: string, expected?: { uid?: stri
       transaction.set(capacityRef, { limit: total, blocks: ends.map(end => Timestamp.fromMillis(end)),
         expiresAt: Timestamp.fromMillis(ends[0]), mode: intent.mode,
         updatedAt: FieldValue.serverTimestamp() });
+      notice(transaction,account(intent.uid),reference,"Extra product slots active",amountText(intent.amount)+" payment confirmed.","/dashboard/billing");
       transaction.create(capacityRef.collection("payments").doc(reference), {
         reference, capacity: intent.capacity, additive: !!intent.additive, amountKobo: intent.amount, mode: intent.mode,
         startsAt: Timestamp.fromMillis(period.start), expiresAt: expiry, confirmedAt: FieldValue.serverTimestamp(),
@@ -315,6 +318,8 @@ export async function completePayment(reference: string, expected?: { uid?: stri
       ...(intent.kind ? { kind: intent.kind } : {}),
     };
     transaction.create(subscription.collection("payments").doc(reference), payment);
+    notice(transaction,account(intent.uid),reference,isSetup?"Setup payment confirmed":"Hosting renewed",amountText(intent.amount)+" · View your receipt in Billing.","/dashboard/billing");
+    if(isSetup)notice(transaction,"founder",reference,"New paying merchant",shop.get("name")+" · "+amountText(intent.amount)+" · "+intent.mode,"/admin");
     transaction.set(subscription, { paymentId: reference, payment });
     transaction.create(chargeRef, { uid: intent.uid, reference });
     transaction.update(intentRef, { status: "paid", paidAt: FieldValue.serverTimestamp() });

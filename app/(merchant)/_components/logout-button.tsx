@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth-context";
 import { authErrorMessage } from "@/lib/auth-errors";
 import { Spinner } from "./brand";
 
+import {detach} from "@/app/_alerts/device";
 export function LogoutButton() {
   const session = useAuth();
   const [signingOut, setSigningOut] = useState(false);
@@ -18,6 +19,7 @@ export function LogoutButton() {
     setError("");
 
     try {
+      if(session.user)await detach(session.user).catch(()=>{});
       await signOut(session.auth);
     } catch (problem) {
       setError(authErrorMessage(problem, "We couldn’t log you out. Please try again."));

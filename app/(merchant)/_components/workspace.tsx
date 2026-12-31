@@ -12,6 +12,7 @@ import { MerchantAccess } from "./merchant-access";
 import { CustomerCare } from "@/app/_components/customer-care";
 import { SHOP_DOMAIN } from "@/lib/business";
 
+import {BellBox} from "@/app/_alerts/bell";
 const destinations = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/dashboard/website", label: "My Website", icon: Globe2 },
@@ -38,6 +39,7 @@ export function Workspace({ children }: { children: (user: User, business: Busin
               ))}
             </nav>
             <div className="workspace-utilities">
+              <BellBox user={user} key={user.uid}/>
               <CustomerCare label="Help" context={pathname.startsWith("/dashboard/website") ? "editing my website" : "managing my dashboard"} shop={`https://${SHOP_DOMAIN}/${business.slug}`} />
               <LogoutButton />
             </div>

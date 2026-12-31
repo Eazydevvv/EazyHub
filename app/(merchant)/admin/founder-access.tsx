@@ -64,10 +64,13 @@ export function FounderAccess({ children }: { children: (user: User) => ReactNod
   return <CheckFounder key={session.user.uid} user={session.user}>{children}</CheckFounder>;
 }
 
+import {BellBox} from "@/app/_alerts/bell";
 export function FounderHeader() {
+  const session=useAuth();
   return (
     <header className="founder-header">
       <Brand />
+      {session.status==="ready"&&session.user&&<BellBox key={session.user.uid} user={session.user} founder/>}
       <nav aria-label="Founder navigation"><Link href="/admin">Businesses</Link></nav>
       <LogoutButton />
     </header>

@@ -7,6 +7,7 @@ import { limitedJson, merchantSession, privateJson } from "@/lib/server-request"
 import { slotNumber } from "@/lib/product-capacity";
 import { randomBytes } from "node:crypto";
 
+import {notice,account,buyer,amountText,schedulePush} from "@/lib/alerts";
 type Body=Record<string,unknown>;
 class Issue extends Error {constructor(message:string,readonly status=400){super(message)}}
 function check(value:unknown,message="Check your details and try again.",status=400):asserts value {
@@ -98,6 +99,7 @@ async function place(b:Body){
       created:now,stage:"New",paid:null,method,reported:false,bank:null};
     tx.set(bucket,{window:Math.floor(now/60000),count:count+1});
     tx.create(ref,{...sale,owner:shop.owner});
+    notice(tx,account(shop.owner),id+"/place","New order",sale.ref+" · "+amountText(total(sale))+(cost===null?" before delivery":""),"/dashboard/orders");
     tx.set(db.doc("salesSummary/"+shop.owner),{orders:FieldValue.increment(1)},{merge:true});
     return {id};
   });
@@ -114,7 +116,10 @@ async function update(b:Body,uid?:string){
     if(!uid){
       if(b.action==="report"){
         check(o.stage==="Confirmed"&&!o.paid&&o.method==="Transfer","Payment is not requested.");
-        if(!o.reported) tx.update(ref,{reported:true});
+        if(!o.reported){
+          tx.update(ref,{reported:true});
+          notice(tx,account(snapshot.get("owner")),o.id+"/report","Transfer reported",o.ref+" · Check your bank before confirming payment.","/dashboard/orders");
+        }
         o.reported=true;
       }
       return publicView(o);
@@ -153,6 +158,8 @@ async function update(b:Body,uid?:string){
       default:throw new Issue("Invalid update.");
     }
     tx.update(ref,{...o});
+    const title=b.action==="paid"?"Payment confirmed":o.stage==="Dispatched"?"Order dispatched":"Order "+o.stage.toLowerCase();
+    notice(tx,buyer(o.id),o.id+"/"+b.action,title,"Open your private order page for details.","/orders");
     return o;
   });
 }
@@ -160,8 +167,9 @@ export async function POST(request:Request){
   try{
     const b=await limitedJson(request,16384).catch(()=>null);
     check(b,"Invalid request.");
-    if(b.action==="place") return privateJson(await place(b));
-    if(b.action==="track"||b.action==="report") return privateJson(await update(b));
+    if(b.action==="place"){const result=await place(b);schedulePush();return privateJson(result)}
+    if(b.action==="report"){const result=await update(b);schedulePush();return privateJson(result)}
+    if(b.action==="track") return privateJson(await update(b));
     const session=await merchantSession(request);
     check(session,"Sign in again.",401);
     const db=adminFirestore(),uid=session.uid,config=db.doc("orderSettings/"+uid);
@@ -181,7 +189,7 @@ export async function POST(request:Request){
         top:top.docs.map(d=>({name:d.get("name"),units:d.get("units")}))};
       return privateJson({rows:page.docs.slice(0,100).map(d=>d.data()),stats:totals,cursor:page.size>100?page.docs[99].id:null});
     }
-    return privateJson(await update(b,uid));
+    const result=await update(b,uid);schedulePush();return privateJson(result);
   }catch(e){
     return e instanceof Issue?privateJson({message:e.message},e.status):privateJson({message:"Could not complete that action. Refresh and try again."},503);
   }

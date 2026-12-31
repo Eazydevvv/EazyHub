@@ -1,4 +1,5 @@
 "use client";
+import {PolicyLinks} from "@/app/_policies/links";
 
 import type { User } from "firebase/auth";
 import { Check, CreditCard, Download, LockKeyhole, ReceiptText, RefreshCw } from "lucide-react";
@@ -173,6 +174,7 @@ function BillingPanel({ user, business }: { user: User; business: Business }) {
         </div>
         <CustomerCare context="billing and website activation" shop={shop} label="Need billing help?" />
       </header>
+      <PolicyLinks />
       {loading && <div className="merchant-skeleton activation-skeleton" role="status" aria-label="Loading billing" />}
       {message && (
         <p className={`merchant-notice${verified ? " merchant-success" : ""}`} role="status">

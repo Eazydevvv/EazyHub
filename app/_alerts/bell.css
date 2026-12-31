@@ -1,0 +1,30 @@
+.eh-alert{min-width:0;color:#153e30;line-height:1.45;white-space:normal;text-align:left;font-size:15px}
+.eh-alert button{border:0;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:14px;padding:8px 12px;background:#edf4ed;color:#163f32;cursor:pointer;font:inherit;font-weight:600;transition:filter .16s}
+.eh-alert button:hover{filter:brightness(.95)}
+.eh-alert button:focus-visible{outline:3px solid #ba781e;outline-offset:2px}
+.eh-alert button:disabled{opacity:.55;cursor:default}
+.eh-alert button.eh-bell{position:relative;width:44px;border:1px solid #d2dfd7;border-radius:50%;background:white;padding:0}
+.eh-bell b{position:absolute;right:-5px;top:-4px;background:#a93519;color:white;font-size:12px;padding:2px 5px;min-width:21px;border-radius:24px}
+.eh-alert button.eh-toast{position:fixed;z-index:1000;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);padding:16px;box-shadow:0 8px 36px #14332538;width:min(94vw,400px);text-align:left;background:#163f32;color:white;font-weight:400}
+.eh-alert strong,.eh-alert small,.eh-alert time{display:block}
+.eh-alert svg{flex-shrink:0}
+.eh-alert .eh-drawer{position:fixed;inset:0;margin:auto;max-width:100%;width:min(440px,94vw);max-height:88dvh;overflow:auto;overscroll-behavior:contain;border:none;background:#fffefa;color:#153e30;border-radius:24px;padding:0 20px 22px;box-sizing:border-box;box-shadow:0 16px 70px #14291f44}
+.eh-drawer::backdrop{background:#091f19a3}
+.eh-drawer header,.eh-drawer .eh-tools{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;padding:12px 0}
+.eh-drawer header{position:sticky;top:0;z-index:1;background:#fffefa;border-bottom:1px solid #dfe7df}
+.eh-drawer header h2{font-size:22px;letter-spacing:-.6px;margin:0}
+.eh-tools button{font-size:14px;padding:7px}
+.eh-alert .eh-device,.eh-news,.eh-alert.eh-device{display:grid;gap:10px;background:#eef5ed;border-radius:16px;padding:14px;margin:4px 0 16px}
+.eh-device input{display:block;margin-top:6px;min-height:44px;width:100%;border:1px solid #b1c5b6;border-radius:9px;padding:8px;box-sizing:border-box}
+.eh-device button{background:#163f32;color:white;width:100%}
+.eh-alert small,.eh-alert time{font-size:13px;color:#486154}
+.eh-alert small[role=status]{font-weight:700}
+.eh-alert button.eh-row{width:100%;justify-content:space-between;text-align:left;font-weight:400;border-radius:12px;background:transparent;padding:14px 10px;margin:3px 0}
+.eh-alert button.eh-row[data-unread=true]{background:#edf5ee;border-left:4px solid #237752}
+.eh-row time{margin-top:5px}
+.eh-empty{padding:26px 0;text-align:center}
+@media(max-width:620px){
+.merchant .merchant-workspace-nav .workspace-utilities{flex-wrap:wrap;gap:6px;min-width:0}
+.eh-alert .eh-drawer{width:100%;margin:auto 0 0;max-height:90dvh;padding:0 14px calc(20px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0}
+.eh-device input{font-size:16px}
+}

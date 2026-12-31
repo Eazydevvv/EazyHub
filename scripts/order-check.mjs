@@ -17,6 +17,7 @@ const uid = `test-${Date.now()}`;
 const other = `${uid}-other`;
 const slug = `${uid}-shop`;
 Object.assign(process.env,{NEXT_PUBLIC_FIREBASE_PROJECT_ID:project,PAYSTACK_MODE:"test",PAYSTACK_TEST_PROJECT_ID:project});
+const pushes=[];
 const loaded = new Map();
 function load(file) {
   const absolute = resolve(file);
@@ -35,6 +36,7 @@ function load(file) {
     };
     if (name.startsWith("@/")) return load(`${name.slice(2)}.ts`);
     if (name.startsWith(".")) return load(resolve(dirname(absolute), `${name}.ts`));
+    if(name==="firebase-admin/messaging")return {getMessaging:()=>({send:async message=>pushes.push(message)})};
     return requirePackage(name);
   }, compiled, compiled.exports);
   return compiled.exports;
@@ -119,8 +121,38 @@ try {
   assert.equal((await api("cancel",{id:order2.id},uid)).status,200);
   await ref.update({status:"paused"});
   assert.equal((await api("place",{...order,id:crypto.randomUUID().replaceAll("-","")})).status,409);
+  const alerts=load("app/api/alerts/route.ts");
+  const post=(body,user)=>alerts.POST(request("/api/alerts",body,user));
+  const inbox=async user=>(await post({action:"list"},user)).json();
+  assert.equal((await post({action:"list"})).status,401);
+  assert.equal((await post({action:"list",founder:true},uid)).status,401);
+  assert.equal((await post({action:"run"},uid)).status,401);
+  assert.equal((await inbox(other)).items.length,0);
+  const feed=await inbox(uid);
+  assert.equal(feed.items.length,3);
+  assert.equal(feed.items.filter(i=>i.title==="Transfer reported").length,1);
+  assert.equal((await post({action:"read",ids:feed.items.map(i=>i.id)},uid)).status,200);
+  assert.ok((await inbox(uid)).items.every(i=>i.read));
+  const device="a".repeat(64),token="b".repeat(120);
+  assert.equal((await post({action:"on",device,token,order:"f".repeat(32)})).status,404);
+  const guest=await (await post({action:"on",device,token,order:id})).json();
+  const box=db.doc("alertBoxes/"+guest.channel);
+  const events=await box.collection("items").get();
+  assert.equal(events.size,4);
+  await (await box.collection("devices").get()).docs[0].ref.update({since:0});
+  const worker=load("lib/alerts.ts");
+  await worker.reminders(now);
+  assert.equal(await worker.reminders(now),0);
+  assert.equal((await inbox(uid)).items.filter(i=>i.title==="Hosting expires soon").length,1);
+  await worker.flush();
+  await worker.flush();
+  assert.equal(pushes.length,4);
+  for(const sensitive of [bank.number,order.customer,id,order.phone,order.address])assert.ok(!JSON.stringify(pushes).includes(sensitive));
+  assert.equal((await post({action:"off",device,order:id})).status,200);
+  assert.equal((await box.collection("devices").get()).size,0);
+  console.log("PASS alerts, read status, isolation, reminders, private simulated delivery and opt-out");
   const clientDb=browser(other);
-  for(const path of ["storeOrders/"+id,"salesSummary/"+uid,"orderSettings/"+uid]){
+  for(const path of [box.path,events.docs[0].ref.path,"storeOrders/"+id,"salesSummary/"+uid,"orderSettings/"+uid]){
     await assert.rejects(client.getDocFromServer(client.doc(clientDb,path)),{code:"permission-denied"});
   }
   console.log("PASS orders, fees, checkout, tracking privacy, seller isolation, manual payment and stats");

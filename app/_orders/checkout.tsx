@@ -1,4 +1,5 @@
 "use client";
+import {PolicyLinks} from "@/app/_policies/links";
 import {useRouter} from "next/navigation";
 import {useRef,useState} from "react";
 import {ArrowLeft,ArrowRight} from "lucide-react";
@@ -48,6 +49,7 @@ export function Checkout({items,options,back}:{items:OrderItem[];options:Choices
       <div className="pair sum">{delivery===null?"Before delivery":"Total"} <b>{formatNaira(subtotal+(delivery??0))}</b></div></div>
     <small>EazyHub stores your order and shares your details with the seller for fulfilment. Keep the tracking link private. Anyone with it can view the order and your name on the paid receipt. Pay the seller directly only after confirmation. Never enter a PIN or OTP here.</small>
     {error&&<div role="alert">{error}</div>}
+    <PolicyLinks />
     <button className="solid" disabled={busy}>{busy?"Placing order…":"Place order"} <ArrowRight size={17}/></button>
   </form>
 }

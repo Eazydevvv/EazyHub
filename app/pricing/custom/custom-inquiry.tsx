@@ -1,4 +1,5 @@
 "use client";
+import {PolicyLinks} from "@/app/_policies/links";
 
 import { ClipboardList, MessageCircle, Sparkles } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -41,6 +42,7 @@ export function CustomInquiry({ ai }: { ai: boolean }) {
           onChange={(event) => setDetails({ ...details, [key]: event.target.value })} />
       </label>)}
       <input type="hidden" name="contact-field" value={contactField} onChange={(event) => setContactField(event.target.value)} />
+      <PolicyLinks />
       <div className="custom-actions">
         <button type="submit" disabled={!submitted || busy}>Review manual brief</button>
         {ai && <button type="button" disabled={!submitted || busy} onClick={() => void generate()}><Sparkles size={17} aria-hidden="true" /> {busy ? "Drafting…" : "Draft with Eazy Magic"}</button>}

@@ -263,6 +263,9 @@ export default function LandingPage() {
           <LandingBrand />
           <p>Storefronts for Nigerian small businesses.</p>
           <nav aria-label="Footer navigation">
+            <Link href="/privacy">Privacy</Link>
+            <Link href="/terms">Terms</Link>
+            <Link href="/terms/refunds">Refunds</Link>
             <Link href="/demo">View demo</Link>
             <a href="#pricing">Pricing</a>
             <Link href="/login">Log in</Link>

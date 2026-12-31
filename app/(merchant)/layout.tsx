@@ -10,3 +10,4 @@ export default function MerchantLayout({ children }: { children: ReactNode }) {
     </AuthProvider>
   );
 }
+export const metadata={manifest:"/eh-dashboard.webmanifest"};

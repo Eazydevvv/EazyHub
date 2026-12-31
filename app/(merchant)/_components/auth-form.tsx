@@ -1,4 +1,5 @@
 "use client";
+import {PolicyLinks} from "@/app/_policies/links";
 
 import { recordSignup } from "@/app/_components/campaign";
 import {
@@ -264,6 +265,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
               </p>
             )}
 
+            {mode === "signup" && <PolicyLinks signup />}
             <button
               className="merchant-button"
               disabled={session.status !== "ready" || submitting || complete}

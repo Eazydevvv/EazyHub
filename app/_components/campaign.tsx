@@ -44,7 +44,7 @@ export function CampaignChoice(){
   }
   if(!show) return null;
   return <aside className="eh-measure">
-    <span>Allow EazyHub to remember this browser for 30 days and link your referral source to signups and payments? Optional.</span>
+    <span>Allow EazyHub to remember this browser for 30 days and link your referral source to signups and payments? Optional. <a href="/privacy" target="_blank" rel="noopener noreferrer" style={{textDecoration:"underline"}}>Privacy</a></span>
     <button type="button" onClick={()=>choose(false)}>Decline</button>
     <button type="button" onClick={()=>choose(true)}>Allow</button>
   </aside>;
