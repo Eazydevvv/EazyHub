@@ -47,7 +47,7 @@ export async function shopMetadata(slug: string, page?: string): Promise<Metadat
   const picture = cover ? image(cover, "c_pad,w_1200,h_630,b_auto,f_jpg,q_auto")
     : logo ? image(logo, "c_pad,w_600,h_600,b_white,f_png") : fallback;
   return {
-    title, description,
+    title, description, alternates: {canonical:url},
     icons: { icon: { url: icon, type: "image/png" }, apple },
     openGraph: { title, description, url, siteName: shop.name, type: "website",
       images: [{ url: picture, alt: shop.name, width: cover ? 1200 : logo ? 600 : 512, height: cover ? 630 : logo ? 600 : 512 }] },

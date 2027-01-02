@@ -12,6 +12,19 @@ import "./landing.css";
 import { CustomerCare } from "./_components/customer-care";
 import { EAZY_CUSTOM_STARTING_PRICE_KOBO, EAZY_ORDER_LAUNCH_LIMIT, formatPlanPrice, renewalPlanPrice } from "@/lib/plans";
 
+const url="https://www.geteazyhub.com.ng/";
+const title="EazyHub | Create an online store in Nigeria";
+const description="Design your storefront, list products, set delivery fees and take WhatsApp orders. Build and preview your shop for free before you publish.";
+export const metadata={
+  title,description,alternates:{canonical:url},
+  openGraph:{title,description,url,siteName:"EazyHub",type:"website",locale:"en_NG",images:[{url:url+"share-card.png",width:1200,height:630,alt:"EazyHub. One link for your shop. Orders on WhatsApp."}]},
+  twitter:{card:"summary_large_image",title,description,images:[url+"share-card.png"]}
+} satisfies import("next").Metadata;
+const brand={"@context":"https://schema.org","@graph":[
+  {"@type":"Organization","@id":url+"#organization",name:"EazyHub",url,logo:url+"eazyhub/icon.png",areaServed:"Nigeria"},
+  {"@type":"WebSite",name:"EazyHub",url,description,publisher:{"@id":url+"#organization"}}
+]};
+
 const steps = [
   { label: "Make it yours", detail: "Add up to ten products and choose the design, colours and type that suit your business.", icon: Palette },
   { label: "Share one shop link", detail: "Put your storefront in your Instagram bio, WhatsApp status or anywhere you already sell.", icon: Link2 },
@@ -88,6 +101,7 @@ function StorefrontPreview() {
 export default function LandingPage() {
   return (
     <ChristmasOfferProvider><div className="landing">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(brand)}} />
       <ChristmasBanner />
       <header className="landing-header">
         <div className="landing-wrap landing-nav">
